@@ -329,6 +329,9 @@
   /* The one being time-boxed right now: underlined in ink, its ▶ filled in. */
   .priority-list li.boxing .priority-text{ font-weight:600; border-bottom-color:#2e2112; }
   .priority-list li.boxing .priority-start{ color:#2e2112; }
+  /* While a focus session runs, everything but the timer and the time-boxed task fades. Hover or keyboard focus brings a part back. */
+  .reminder-toggle, .room-settings, .diary, .priorities-title, .priority-list li{ transition:opacity .6s; }
+  body.focusing :is(.reminder-toggle, .room-settings, .diary, .priorities-title, .priority-list li:not(.boxing)):not(:hover, :focus-within){ opacity:.25; }
 
   /* Shorter type on short windows, so the note leaves the monitor more room. */
   @media (max-height:679px){
@@ -1334,6 +1337,7 @@
     ringNote.title = note;
     ringNote.style.visibility = note ? 'visible' : 'hidden';
     markBoxedPriority();
+    document.body.classList.toggle('focusing', timer.running && timer.mode === 'focus');
     renderTitle();
   }
   function renderTitle(){
