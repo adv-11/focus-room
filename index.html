@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Focus Room</title>
+<!-- Only the weights the page uses. A <link> starts downloading as the page is read; an @import inside <style> waited for it. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;1,400;1,500&family=Libre+Franklin:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,400..600&family=Libre+Franklin:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
 
   :root{
     --ink:#140f1a;
@@ -1353,6 +1356,7 @@
       completeSession();
       return;
     }
+    if(remaining === timer.remaining) return; // it ticks 4 times a second to change on time, but the display only moves once
     timer.remaining = remaining;
     render();
   }
@@ -1384,7 +1388,7 @@
     clearInterval(tickHandle);
     Object.assign(timer, saved);
     if(timer.running){ tickHandle = setInterval(tick, 250); tick(); }
-    else { render(); }
+    render(); // tick only redraws when the seconds change, and the mode or button may have
   }
   function updateStreak(){
     var today = todayStr();
@@ -1581,13 +1585,12 @@
 
   var lastFrame = 0;
   function animate(t){
-    if(!reduceMotion){
-      // Every frame, by elapsed time, so things glide at any refresh rate. Capped so nothing leaps after the tab was hidden.
-      var seconds = Math.min((t - lastFrame)/1000, 0.1);
-      lastFrame = t;
-      drawDust(t, seconds*60);
-    }
     requestAnimationFrame(animate);
+    // About 30 frames a second, whatever the screen's rate: the dust drifts too slowly to need more, and each frame costs battery all day.
+    if(t - lastFrame < 30) return;
+    // Moved by elapsed time, so it glides the same at any rate. Capped so nothing leaps after the tab was hidden.
+    drawDust(t, Math.min((t - lastFrame)/1000, 0.1)*60);
+    lastFrame = t;
   }
 
   function handleResize(){
