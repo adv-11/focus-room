@@ -555,6 +555,21 @@
 
   .takeover-tasks li + li { padding-top: 8px; border-top: 1px solid var(--line); }
 
+  .catch-input {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 16px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 20px;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+
+  .catch-input:focus { outline: 2px solid var(--note-color); outline-offset: 1px; }
+
   .modal {
     background: var(--surface);
     border: 1px solid var(--line);
@@ -1096,7 +1111,7 @@
       </div>
     </div>
     </div>
-    <button class="diary" id="diaryBtn" type="button" aria-haspopup="dialog" aria-label="Open the brain dump diary">Brain dump</button>
+    <button class="diary" id="diaryBtn" type="button" aria-haspopup="dialog" aria-label="Open the brain dump diary" title="During a focus session, press D to jot a thought down without stopping">Brain dump</button>
     <dialog class="diary-dialog" id="diary" aria-label="Brain dump">
       <div class="diary-book">
         <div class="diary-page" id="diaryLeftPage">
@@ -1235,6 +1250,13 @@
   <p class="takeover-kind" id="takeoverKind" tabindex="-1" autofocus>Starting now</p>
   <ul class="takeover-tasks" id="takeoverTasks"></ul>
   <button type="button" class="btn btn-primary" id="takeoverOkBtn">On it</button>
+</dialog>
+
+<dialog class="takeover" id="catchDialog" data-kind="session" aria-labelledby="catchKind">
+  <p class="takeover-kind" id="catchKind">Catch a thought</p>
+  <form method="dialog">
+    <input class="catch-input" id="catchInput" type="text" maxlength="200" autocomplete="off" aria-labelledby="catchKind" placeholder="Type it, press Enter, back to work">
+  </form>
 </dialog>
 
   <div class="pending-notes" id="pendingNotes" hidden></div>
@@ -1657,6 +1679,28 @@
   document.getElementById('diaryClose').addEventListener('click', function(){ diaryEl.close(); });
   diaryEl.addEventListener('click', function(e){ if(e.target === diaryEl) diaryEl.close(); }); // a click on the dimmed backdrop lands on the dialog itself
   diaryEl.addEventListener('close', function(){ diaryBtn.focus(); });
+
+  // Distraction catcher: D during a focus session jots a thought onto the last written page without stopping the timer, and the break note lists them.
+  var catchEl = document.getElementById('catchDialog'), catchInput = document.getElementById('catchInput');
+  var caught = []; // shortcut: kept in this tab only, so a session that ends in another tab won't list them (they're still in the diary)
+  document.addEventListener('keydown', function(e){
+    if(e.key.toLowerCase() !== 'd' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if(!timer.running || timer.mode !== 'focus' || document.querySelector('dialog[open]')) return;
+    if(e.target.closest('input, textarea, select, [contenteditable]')) return; // you're typing a D, not asking for the box
+    e.preventDefault(); // or the d lands in the box
+    catchInput.value = '';
+    catchEl.showModal();
+  });
+  catchEl.addEventListener('submit', function(){
+    var text = catchInput.value.trim();
+    if(!text) return;
+    pages = loadPages(); // another tab may have written in it
+    var i = Math.max(0, lastWrittenPage());
+    while(pages.length <= i) pages.push('');
+    pages[i] = (pages[i].trim() ? pages[i].replace(/\s+$/, '') + '\n' : '') + '- ' + text;
+    savePages();
+    caught.push(text);
+  });
 
   /* ---------- top three priorities (one sticky note) ---------- */
   // Three entries of { text, done, box }: box is the time box in minutes, or empty to use the timer's own focus length.
@@ -2287,6 +2331,8 @@
     var text = 'Focus session done' + (task ? ': ' + task : '') + '.';
     if (counted) text += ' That\'s ' + stats.sessions + ' today (' + formatFocused(stats.focusedSec) + ').'; // a little reward for the one just finished
     showNote('session', text + ' Break time: get up and move.');
+    caught.forEach(function (thought) { showNote('session', 'Caught: ' + thought); });
+    caught = [];
   }
 
   // A note is just the text the takeover lists, kept in the hidden #pendingNotes list.
