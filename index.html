@@ -305,25 +305,26 @@
 
   /* The top three priorities: one yellow sticky note, a numbered line each, with dark ink like the other papers in the room. */
   .priorities{
-    width:min(92vw,320px); padding:7px 12px 9px; border-radius:2px;
-    background:#e6cf6b; color:#2e2112; box-shadow:0 8px 18px rgba(0,0,0,0.45); transform:rotate(-1.5deg); filter:var(--in-shadow);
+    width:min(92vw,360px); padding:10px 14px 12px; border-radius:2px;
+    background:#e6cf6b; color:#271c10; box-shadow:0 8px 18px rgba(0,0,0,0.45); transform:rotate(-1.5deg); filter:var(--in-shadow);
   }
   .priorities:focus-within{ box-shadow:0 0 0 2px #2e2112, 0 8px 18px rgba(0,0,0,0.45); }
-  .priorities-title{ font-family:'Fraunces',Georgia,serif; font-style:italic; font-size:15px; line-height:1.2; margin-bottom:2px; }
+  .priorities-title{ font-family:'Fraunces',Georgia,serif; font-style:italic; font-size:16px; line-height:1.2; margin-bottom:6px; }
   .priority-list{ margin:0; padding:0; list-style:none; counter-reset:priority; }
-  .priority-list li{ counter-increment:priority; display:flex; align-items:center; gap:6px; }
-  .priority-list li::before{ content:counter(priority) '.'; width:14px; font-size:13px; font-weight:600; }
+  .priority-list li{ counter-increment:priority; display:flex; align-items:center; gap:6px; min-height:28px; }
+  .priority-list li::before{ content:counter(priority) '.'; flex:0 0 14px; font-size:14px; font-weight:600; }
   .priority-list input{
     flex:1; min-width:0; padding:0; border:none; border-bottom:1px solid rgba(46,33,18,0.25); outline:none;
-    background:transparent; color:inherit; font:13px/1.55 'Libre Franklin',ui-sans-serif,system-ui,sans-serif;
+    background:transparent; color:inherit; font:500 14px/1.65 'Libre Franklin',ui-sans-serif,system-ui,sans-serif;
   }
   .priority-list input:focus{ border-bottom-color:#2e2112; }
-  .priority-list input::placeholder{ color:rgba(46,33,18,0.45); }
-  .priority-list .priority-box{ flex:none; width:30px; text-align:right; -moz-appearance:textfield; }
+  .priority-list input:focus-visible{ outline:2px solid #2e2112; outline-offset:2px; }
+  .priority-list input::placeholder{ color:#5b4824; opacity:1; font-weight:400; }
+  .priority-list .priority-box{ flex:none; width:34px; text-align:right; font-variant-numeric:tabular-nums; -moz-appearance:textfield; }
   .priority-box::-webkit-inner-spin-button, .priority-box::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
-  .priority-unit{ margin-left:-5px; font-size:12px; color:rgba(46,33,18,0.6); }
-  .priority-start, .priority-done{ padding:1px 3px; background:none; border:none; cursor:pointer; color:rgba(46,33,18,0.55); font-size:12px; line-height:1; }
-  .priority-start:hover, .priority-done:hover, .priority-done[aria-pressed="true"]{ color:#2e2112; }
+  .priority-unit{ margin-left:-5px; font-size:12px; color:#5b4824; }
+  .priority-start, .priority-done{ flex:0 0 26px; height:26px; padding:0; background:none; border:1px solid rgba(46,33,18,0.25); border-radius:4px; cursor:pointer; color:#3b2b16; font-size:14px; line-height:1; }
+  .priority-start:hover, .priority-done:hover, .priority-done[aria-pressed="true"]{ color:#271c10; background:rgba(46,33,18,0.12); border-color:rgba(46,33,18,0.55); }
   .priority-start:focus-visible, .priority-done:focus-visible{ outline-color:#2e2112; }
   .priority-list li.done .priority-text{ text-decoration:line-through; color:rgba(46,33,18,0.5); }
   /* The one being time-boxed right now: underlined in ink, its ▶ filled in. */
