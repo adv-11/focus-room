@@ -555,6 +555,8 @@
 
   .takeover-tasks li + li { padding-top: 8px; border-top: 1px solid var(--line); }
 
+  .takeover-next { margin: 0 6px 8px; max-width: 100%; overflow-wrap: break-word; }
+
   .catch-input {
     box-sizing: border-box;
     width: 100%;
@@ -1095,7 +1097,7 @@
         </div>
         <div class="controls">
           <button class="btn btn-ghost" id="resetBtn">Reset</button>
-          <button class="btn btn-primary" id="startBtn">Start focus</button>
+          <button class="btn btn-primary" id="startBtn" title="Shortcut: Space">Start focus</button>
         </div>
       </div>
       <div class="taskbar">
@@ -1111,7 +1113,7 @@
       </div>
     </div>
     </div>
-    <button class="diary" id="diaryBtn" type="button" aria-haspopup="dialog" aria-label="Open the brain dump diary" title="During a focus session, press D to jot a thought down without stopping">Brain dump</button>
+    <button class="diary" id="diaryBtn" type="button" aria-haspopup="dialog" aria-label="Open the brain dump diary" title="Space starts or pauses the timer. During a focus session, press D to jot a thought down without stopping">Brain dump</button>
     <dialog class="diary-dialog" id="diary" aria-label="Brain dump">
       <div class="diary-book">
         <div class="diary-page" id="diaryLeftPage">
@@ -1249,6 +1251,7 @@
 <dialog class="takeover" id="takeover" aria-labelledby="takeoverKind">
   <p class="takeover-kind" id="takeoverKind" tabindex="-1" autofocus>Starting now</p>
   <ul class="takeover-tasks" id="takeoverTasks"></ul>
+  <button type="button" class="btn btn-primary takeover-next" id="takeoverNextBtn" hidden></button>
   <button type="button" class="btn btn-primary" id="takeoverOkBtn">On it</button>
 </dialog>
 
@@ -1363,9 +1366,11 @@
     renderTitle();
   }
   function renderTitle(){
-    var base = timer.running ? (digitsEl.textContent+' · '+MODE_LABELS[timer.mode]) : 'Focus Room';
+    var away = document.hidden && timer.running && timer.mode === 'focus'; // seen on the tab while you're elsewhere: the ↩ and the task call you back
+    var base = timer.running ? ((away ? '↩ ' : '')+digitsEl.textContent+' · '+(timer.mode === 'focus' && timer.task || MODE_LABELS[timer.mode])) : 'Focus Room';
     document.title = (overdueCount ? '('+overdueCount+') ' : '') + base;
   }
+  document.addEventListener('visibilitychange', renderTitle);
   var overdueCount = 0;
   function setOverdueCount(n){
     if(n === overdueCount) return;
@@ -1683,13 +1688,18 @@
   // Distraction catcher: D during a focus session jots a thought onto the last written page without stopping the timer, and the break note lists them.
   var catchEl = document.getElementById('catchDialog'), catchInput = document.getElementById('catchInput');
   var caught = []; // shortcut: kept in this tab only, so a session that ends in another tab won't list them (they're still in the diary)
+  // Keys: D catches a thought during focus, Space starts or pauses. Not while typing, and not on a button, where Space presses it.
   document.addEventListener('keydown', function(e){
-    if(e.key.toLowerCase() !== 'd' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    if(!timer.running || timer.mode !== 'focus' || document.querySelector('dialog[open]')) return;
-    if(e.target.closest('input, textarea, select, [contenteditable]')) return; // you're typing a D, not asking for the box
-    e.preventDefault(); // or the d lands in the box
-    catchInput.value = '';
-    catchEl.showModal();
+    if(e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector('dialog[open]')) return;
+    if(e.target.closest('input, textarea, select, [contenteditable]')) return;
+    if(e.key === ' ' && !e.target.closest('button, a, [role="button"]')){
+      e.preventDefault(); // or the page scrolls
+      startBtn.click();
+    } else if(e.key.toLowerCase() === 'd' && timer.running && timer.mode === 'focus'){
+      e.preventDefault(); // or the d lands in the box
+      catchInput.value = '';
+      catchEl.showModal();
+    }
   });
   catchEl.addEventListener('submit', function(){
     var text = catchInput.value.trim();
@@ -2289,8 +2299,25 @@
   }
 
   function clearTakeoverNotes() {
+    offerNext(-1);
     TAKEOVER_KINDS.forEach(function (kind) { removeNotes('[data-kind="' + kind + '"]'); });
   }
+
+  // "Break over" offers the next unfinished priority, so going back to work is one click instead of a decision.
+  var takeoverNextBtn = document.getElementById('takeoverNextBtn'), takeoverOkBtn = document.getElementById('takeoverOkBtn');
+  var nextRow = -1;
+  function offerNext(row) {
+    nextRow = row;
+    takeoverNextBtn.hidden = row < 0;
+    if (row >= 0) takeoverNextBtn.textContent = 'Start: ' + priorityRows[row].text.value.trim();
+    takeoverOkBtn.classList.toggle('btn-primary', row < 0); // one bright button: the one to press
+    takeoverOkBtn.classList.toggle('btn-ghost', row >= 0);
+  }
+  takeoverNextBtn.addEventListener('click', function () {
+    var row = nextRow;
+    clearTakeoverNotes();
+    priorityRows[row].row.querySelector('.priority-start').click();
+  });
 
   function syncTakeover() {
     var kinds = TAKEOVER_KINDS.filter(noteIsUp);
@@ -2315,7 +2342,7 @@
   syncTakeover(); // notes added before this point
   // Clearing the notes closes it, for "On it" and Esc alike. Esc is caught as it's pressed: the dialog's close event comes a frame later and would clear a note that arrived in between.
   takeoverEl.addEventListener('cancel', function (e) { e.preventDefault(); clearTakeoverNotes(); });
-  document.getElementById('takeoverOkBtn').addEventListener('click', clearTakeoverNotes);
+  takeoverOkBtn.addEventListener('click', clearTakeoverNotes);
 
   function removeNotes(selector) {
     document.querySelectorAll('#pendingNotes .note' + selector).forEach(function (note) { note.remove(); });
@@ -2327,6 +2354,7 @@
 
   function showSessionNote(enteringBreak, task, counted) {
     removeNotes('[data-kind="session"]');
+    offerNext(enteringBreak ? -1 : priorityRows.findIndex(function (p) { return p.text.value.trim() && !p.row.classList.contains('done'); }));
     if (!enteringBreak) { showNote('session', 'Break over. Ready for the next session.'); return; }
     var text = 'Focus session done' + (task ? ': ' + task : '') + '.';
     if (counted) text += ' That\'s ' + stats.sessions + ' today (' + formatFocused(stats.focusedSec) + ').'; // a little reward for the one just finished
