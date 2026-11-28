@@ -2,6 +2,8 @@
 
 A quiet desk to work at: a focus timer on the monitor, your top three priorities, a brain dump diary, and reminders on the chalkboard. Formerly Locked In Room.
 
+The monitor previews your first unfinished priority and its time box. Choose "Start priority" (or press Space) to begin, or use a priority's play button to pick another task. The chalkboard keeps current and overdue reminders visible, with a compact preview of the next one; click the preview or "Reminders" to open the full list.
+
 During a focus session, press D to jot a stray thought into the brain dump without stopping the timer. The break pop-up lists what you caught.
 
 Open it at https://toneyzhen.github.io/focus-room/, or open `index.html` in a browser. There's nothing to install. Your data stays in that browser's local storage.

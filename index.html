@@ -84,7 +84,7 @@
      8 times as wide as it's tall, like its art, unless the desk is shorter. Dimmed a little to sit in the lamplight. */
   .deskmat{
     position:absolute; top:8%; left:2vw; right:2vw; height:min(84%, 12vw);
-    border-radius:10px; overflow:hidden; box-shadow:0 6px 14px rgba(0,0,0,0.45); filter:var(--in-shadow) brightness(0.85);
+    border-radius:10px; overflow:hidden; box-shadow:0 6px 14px rgba(0,0,0,0.45); filter:var(--in-shadow) brightness(0.7) saturate(0.65) contrast(0.85);
   }
   .deskmat svg{ display:block; width:100%; height:100%; }
   .keyboard{ /* centred on the mat: its middle, less half the keyboard's height */
@@ -103,7 +103,7 @@
     width:calc(var(--pad)*0.26); aspect-ratio:0.62; transform:translate(-50%,-50%);
     border-radius:50% 50% 46% 46%; background:#2b2433; box-shadow:inset 0 -3px 0 rgba(0,0,0,0.35), 0 4px 8px rgba(0,0,0,0.45);
   }
-  @media (max-width:1039px), (max-height:499px){ .deskmat, .keyboard, .mouse{ display:none; } }
+  @media (max-width:1039px), (max-height:599px){ .deskmat, .keyboard, .mouse{ display:none; } }
 
   canvas.dust{ position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen; }
 
@@ -139,19 +139,21 @@
   .room-settings:hover{ border-color:var(--amber); color:var(--amber-soft); }
 
   /* A 16:10 computer monitor in the middle of the room: the timer is the open app, and the clock sits in the taskbar's corner.
-     It's a size container, so the ring inside scales with whatever size the monitor gets: its height less the buttons, taskbar and padding (96px), and no wider than 40% of it. */
+     It's a size container, so the ring fits below the two-line task, with space for buttons, taskbar and padding, and no wider than 40% of the monitor. */
   .monitor{
     position:relative; display:flex; flex-direction:column; container-type:size;
-    width:min(100%, 560px); aspect-ratio:16/10; --ring:min(100cqh - 96px, 40cqw);
+    width:min(100%, 560px); aspect-ratio:16/10;
+    --task-font:clamp(14px,3.3cqw,22px); --app-gap:clamp(6px,1.2vh,12px); --control-pad:clamp(6px,1vh,10px);
+    --ring:min(100cqh - var(--task-font)*2.5 - var(--app-gap)*4 - var(--control-pad)*2 - 64px, 40cqw);
     background:radial-gradient(ellipse at 50% 40%, #1d1726 0%, #0d0a12 75%);
     border:10px solid #17131c; border-radius:14px;
     box-shadow:0 0 0 1px rgba(245,234,212,0.06), 0 30px 70px rgba(0,0,0,0.55), inset 0 0 40px rgba(240,169,78,0.05);
   }
   .monitor-app{
     flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    gap:clamp(6px,1.2vh,12px); padding:clamp(6px,1.2vh,12px) 12px;
+    gap:var(--app-gap); padding:var(--app-gap) 12px;
   }
-  .monitor .btn{ padding:clamp(6px,1vh,10px) clamp(16px,2vh,24px); font-size:14px; }
+  .monitor .btn{ padding:var(--control-pad) clamp(16px,2vh,24px); font-size:14px; }
   .monitor .btn-primary{ min-width:128px; }
   .taskbar{
     display:flex; justify-content:space-between; align-items:center; gap:12px; padding:3px 12px; border-radius:0 0 4px 4px;
@@ -161,7 +163,7 @@
      Left column: the reminder board on the wall, the diary on the desk. Middle: the priorities note, then the monitor, which takes the space left and stands on the desk.
      Right column: clear, for the lamp and notifications. Nothing is placed by hand, so nothing can overlap at any size.
      Smaller windows keep everything in one scrolling column instead. */
-  @media (min-width:1040px) and (min-height:500px){
+  @media (min-width:1040px) and (min-height:600px){
     /* Each prefixed with .ui so it wins over the single-column rules for these parts further down. */
     .ui{
       display:grid; grid-template-columns:var(--side) minmax(0,1fr) var(--side); grid-template-rows:auto minmax(0,1fr) var(--desk);
@@ -201,7 +203,7 @@
   .clock-pill .date{ font-size:clamp(11px,1.5vh,13px); color:var(--cream-dim); }
 
   .ring-wrap{ position:relative; width:var(--ring); aspect-ratio:1; }
-  .ring-wrap svg{ width:100%; height:100%; transform:rotate(-90deg); }
+  .ring-wrap svg{ display:block; width:100%; height:100%; transform:rotate(-90deg); }
   .ring-track{ fill:none; stroke:rgba(245,234,212,0.10); stroke-width:5; }
   .ring-progress{ fill:none; stroke:var(--amber); stroke-width:5; stroke-linecap:round;
     transition:stroke-dashoffset 0.4s linear; filter:drop-shadow(0 0 10px rgba(240,169,78,0.55)); }
@@ -209,9 +211,14 @@
     position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
   }
   .ring-center .link-btn{ position:absolute; bottom:24%; font-size:12px; } /* under the digits without moving them */
-  .ring-note{ /* above the digits: the break's nudge, or the time-boxed priority */
-    position:absolute; top:24%; max-width:70%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-    font-size:12px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:var(--amber-soft);
+  .ring-note{ /* The task has its own space above the countdown, with room for two lines. */
+    flex:none; width:100%; min-height:2.5em; margin:0; padding:0 12px;
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere;
+    font-family:'Fraunces',Georgia,serif; font-size:var(--task-font); font-weight:500; line-height:1.25; text-align:center; color:var(--cream);
+  }
+  .ring-note.is-prompt{ color:var(--cream-dim); font-style:italic; }
+  @media (max-width:1039px), (max-height:599px){
+    .monitor{ height:clamp(300px,62.5vw,350px); aspect-ratio:auto; }
   }
   .digits, .digits-edit{
     font-family:'IBM Plex Mono',ui-monospace,monospace; font-weight:500;
@@ -323,8 +330,9 @@
   .priority-list .priority-box{ flex:none; width:34px; text-align:right; font-variant-numeric:tabular-nums; -moz-appearance:textfield; }
   .priority-box::-webkit-inner-spin-button, .priority-box::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
   .priority-unit{ margin-left:-5px; font-size:12px; color:#5b4824; }
-  .priority-start, .priority-done{ flex:0 0 26px; height:26px; padding:0; background:none; border:1px solid rgba(46,33,18,0.25); border-radius:4px; cursor:pointer; color:#3b2b16; font-size:14px; line-height:1; }
-  .priority-start:hover, .priority-done:hover, .priority-done[aria-pressed="true"]{ color:#271c10; background:rgba(46,33,18,0.12); border-color:rgba(46,33,18,0.55); }
+  .priority-start, .priority-done{ flex:0 0 26px; height:26px; padding:0; background:none; border:1px solid transparent; border-radius:4px; cursor:pointer; color:#3b2b16; font-size:14px; line-height:1; }
+  .priority-start:is(:hover,:focus-visible), .priority-done:is(:hover,:focus-visible){ color:#271c10; background:rgba(46,33,18,0.12); border-color:rgba(46,33,18,0.55); }
+  .priority-done[aria-pressed="true"]{ color:#271c10; background:rgba(46,33,18,0.12); }
   .priority-start:focus-visible, .priority-done:focus-visible{ outline-color:#2e2112; }
   .priority-list li.done .priority-text{ text-decoration:line-through; color:rgba(46,33,18,0.5); }
   /* The one being time-boxed right now: underlined in ink, its ▶ filled in. */
@@ -380,6 +388,11 @@
   .bell-heading:first-child{ padding-top:0; border-top:none; } /* the list already has a line above it */
   .bell-heading.overdue{ color:#f0a08a; }
   .bell-heading-when{ margin-left:2px; font-size:12px; font-weight:400; text-transform:none; letter-spacing:0; color:var(--amber-soft); }
+  .next-reminder{ display:block; width:100%; padding:10px 0 13px; border:0; border-top:1px solid var(--glass-border); background:none; text-align:left; cursor:pointer; color:var(--cream-dim); }
+  .next-reminder[hidden]{ display:none; }
+  .next-reminder-label{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; line-height:1.5; }
+  .next-reminder-when{ display:block; margin-top:2px; font-size:12px; color:var(--cream-dim); }
+  .next-reminder:hover .next-reminder-label{ color:var(--amber-soft); }
 
   .bell{
     color-scheme:dark;
@@ -1050,6 +1063,10 @@
         <button class="link-btn" id="nudgeRowStop" type="button" aria-label="Stop the repeating timer">Stop</button>
       </div>
       <div class="overdue-list" id="overdueList"></div>
+      <button class="next-reminder" id="nextReminder" type="button" aria-controls="drawer" aria-expanded="false" hidden>
+        <span class="next-reminder-label" id="nextReminderLabel"></span>
+        <span class="next-reminder-when" id="nextReminderWhen"></span>
+      </button>
     </div>
     <button class="room-settings" id="settingsBtn" type="button" aria-haspopup="dialog">
       <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M8.32 2.58c.1-.44.5-.75.95-.75h1.460c.45 0 .84.31.95.75l.24.99c.42.14.82.33 1.19.56l.9-.5a.98.98 0 0 1 1.18.16l1.03 1.03c.32.32.38.8.16 1.18l-.5.9c.23.37.42.77.56 1.19l.99.24c.44.1.75.5.75.95v1.46c0 .45-.31.84-.75.95l-.99.24a5.6 5.6 0 0 1-.56 1.19l.5.9a.98.98 0 0 1-.16 1.18l-1.03 1.03a.98.98 0 0 1-1.18.16l-.9-.5c-.37.23-.77.42-1.19.56l-.24.99c-.1.44-.5.75-.95.75H9.27c-.45 0-.84-.31-.95-.75l-.24-.99a5.6 5.6 0 0 1-1.19-.56l-.9.5a.98.98 0 0 1-1.18-.16l-1.03-1.03a.98.98 0 0 1-.16-1.18l.5-.9a5.6 5.6 0 0 1-.56-1.19l-.99-.24a.98.98 0 0 1-.75-.95V9.27c0-.45.31-.84.75-.95l.99-.24c.14-.42.33-.82.56-1.19l-.5-.9a.98.98 0 0 1 .16-1.18l1.03-1.03a.98.98 0 0 1 1.18-.16l.9.5c.37-.23.77-.42 1.19-.56l.24-.99ZM10 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>
@@ -1084,13 +1101,13 @@
     <div class="stage">
     <div class="monitor">
       <div class="monitor-app">
+        <p class="ring-note" id="ringNote"></p>
         <div class="ring-wrap">
           <svg viewBox="0 0 200 200">
             <circle class="ring-track" cx="100" cy="100" r="92"></circle>
             <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="92"></circle>
           </svg>
           <div class="ring-center">
-            <span class="ring-note" id="ringNote" style="visibility:hidden;"></span>
             <div class="digits" id="digits" tabindex="0" role="button" aria-label="Edit session length" title="Click to set the time: 25 (minutes), 25:30, 90s or 1m 30s">25:00</div>
             <input class="digits-edit" id="digitsEdit" type="text" aria-label="Session length: minutes, minutes:seconds, or seconds like 90s">
             <button class="link-btn" id="skipBtn" style="visibility:hidden;">Skip break</button>
@@ -1352,16 +1369,18 @@
   }
 
   function render(){
-    digitsEl.textContent = formatMMSS(timer.remaining);
+    var next = nextPriority();
+    var preview = timer.mode === 'focus' && !timer.task && timer.remaining === sessionLength() && next;
+    digitsEl.textContent = formatMMSS(preview && boxMinutes(next) ? boxMinutes(next)*60 : timer.remaining);
     var frac = 1 - (timer.remaining / sessionLength());
     ringProgress.style.strokeDashoffset = (CIRC * (1-frac)).toFixed(2);
-    startBtn.textContent = timer.running ? 'Pause' : (timer.remaining === sessionLength() ? MODE_START_LABELS[timer.mode] : 'Resume');
+    startBtn.textContent = timer.running ? 'Pause' : (timer.remaining === sessionLength() ? (timer.mode === 'focus' && nextPriority() ? 'Start priority' : MODE_START_LABELS[timer.mode]) : 'Resume');
     skipBtn.style.visibility = (timer.mode !== 'focus') ? 'visible' : 'hidden'; // keeps its space, so the ring doesn't jump when a break starts
-    // Above the digits: on a break, a nudge to move; in a time box, what it's for.
-    var note = timer.mode !== 'focus' ? 'Get up and move' : (timer.task || '');
+    // Preview the first unfinished priority before starting; keep the chosen task while paused.
+    var note = timer.mode !== 'focus' ? 'Get up and move' : (timer.task || (next && next.text.value.trim()) || 'Choose a priority to begin');
     ringNote.textContent = note;
     ringNote.title = note;
-    ringNote.style.visibility = note ? 'visible' : 'hidden';
+    ringNote.classList.toggle('is-prompt', timer.mode === 'focus' && !timer.task && !next);
     markBoxedPriority();
     document.body.classList.toggle('focusing', timer.running && timer.mode === 'focus');
     renderTitle();
@@ -1393,8 +1412,20 @@
     render();
   }
 
+  function preparePriority(){
+    if(timer.mode === 'focus' && !timer.task && timer.remaining === sessionLength()){
+      var next = nextPriority();
+      if(next){
+        var mins = boxMinutes(next);
+        timer.total = timer.remaining = mins ? mins*60 : settings.focus;
+        timer.task = next.text.value.trim();
+        timer.boxRow = priorityRows.indexOf(next);
+      }
+    }
+  }
   function start(){
     if(timer.running) return;
+    preparePriority();
     timer.running = true;
     timer.endAt = Date.now() + timer.remaining*1000;
     tickHandle = setInterval(tick, 250);
@@ -1495,6 +1526,8 @@
   function startEditDigits(){
     resumeAfterEdit = timer.running;
     if(timer.running) pause();
+    preparePriority();
+    saveTimer();
     digitsEdit.value = formatMMSS(timer.remaining);
     digitsEl.style.display = 'none';
     digitsEdit.style.display = 'inline-block';
@@ -1725,6 +1758,9 @@
     return Array.isArray(saved) ? saved.filter(function(t){ return t && typeof t.text === 'string'; }) : [];
   }
   function savedPriorities(){ return validTasks(loadJSON(PRIORITIES_KEY, [])); }
+  function nextPriority(){
+    return priorityRows && priorityRows.find(function(p){ return p.text.value.trim() && !p.row.classList.contains('done'); });
+  }
   function setDone(p, done){
     p.row.classList.toggle('done', done);
     p.done.setAttribute('aria-pressed', done ? 'true' : 'false');
@@ -1738,6 +1774,7 @@
       p.box.placeholder = settings.focus % 60 ? formatMMSS(settings.focus) : settings.focus/60; // what an empty box uses, exactly
       setDone(p, !!t.done);
     });
+    render();
   }
   function boxMinutes(p){ // what ▶ will run: 1 to 180 minutes, or null for the default
     var mins = parseInt(p.box.value, 10);
@@ -1777,15 +1814,18 @@
     p.text.addEventListener('input', function(){
       if(!p.text.value.trim()){ p.box.value = ''; setDone(p, false); } // a deleted task takes its time box and checkmark with it
       savePriorities();
+      render();
     });
-    p.box.addEventListener('input', savePriorities);
+    p.box.addEventListener('input', function(){ savePriorities(); render(); });
     p.box.addEventListener('change', function(){ // once you're done typing, the box shows what will run
       var mins = boxMinutes(p);
       p.box.value = mins || '';
+      render();
     });
     p.done.addEventListener('click', function(){ // crosses it off, or back on
       setDone(p, !p.row.classList.contains('done'));
       savePriorities();
+      render();
     });
     // Time-boxing: a focus session as long as this task's box, started now, replacing any session or break already running.
     p.row.querySelector('.priority-start').addEventListener('click', function(){
@@ -2519,7 +2559,11 @@
     // This runs every second, and rebuilding the checkboxes that often would lose clicks and focus.
     function idAndLabel(r) { return [r.id, r.label]; }
     var nextWhen = upcoming ? describeCountdown(sortKey(upcoming)) : '';
-    var signature = JSON.stringify([overdue.map(idAndLabel), started.map(idAndLabel), upcoming && idAndLabel(upcoming), nextWhen]);
+    nextReminderEl.hidden = !upcoming;
+    nextReminderLabelEl.textContent = upcoming ? upcoming.label : '';
+    nextReminderWhenEl.textContent = upcoming ? 'Next at ' + upcoming.time + ' · ' + nextWhen : '';
+    nextReminderEl.title = upcoming ? upcoming.label + ' — ' + nextReminderWhenEl.textContent + '. Open all reminders' : '';
+    var signature = JSON.stringify([overdue.map(idAndLabel), started.map(idAndLabel)]);
     if (signature === lastBellSignature) return;
     lastBellSignature = signature;
 
@@ -2533,10 +2577,6 @@
     overdue.forEach(addBellItem);
     if (started.length) addBellHeading('Now');
     started.forEach(addBellItem);
-    if (upcoming) {
-      addBellHeading('Next up', nextWhen);
-      addBellItem(upcoming);
-    }
     overdueListEl.scrollTop = scrolled;
 
     if (refocusId) {
@@ -2595,6 +2635,9 @@
   var drawerCloseBtn = document.getElementById('drawerCloseBtn');
   var reminderStatusEl = document.getElementById('reminderStatus');
   var overdueListEl = document.getElementById('overdueList');
+  var nextReminderEl = document.getElementById('nextReminder');
+  var nextReminderLabelEl = document.getElementById('nextReminderLabel');
+  var nextReminderWhenEl = document.getElementById('nextReminderWhen');
   var lastBellSignature = null;
   var nudgeRowEl = document.getElementById('nudgeRow');
   var nudgeRowLabelEl = document.getElementById('nudgeRowLabel');
@@ -2628,10 +2671,12 @@
   function setDrawer(open) {
     drawer.hidden = !open;
     drawerToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    nextReminderEl.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) { renderReminders(); drawerCloseBtn.focus(); } else { drawerToggle.focus(); }
   }
 
   drawerToggle.addEventListener('click', function () { setDrawer(drawer.hidden); });
+  nextReminderEl.addEventListener('click', function () { setDrawer(true); });
   drawerCloseBtn.addEventListener('click', function () { setDrawer(false); });
 
   var settingsBtn = document.getElementById('settingsBtn');

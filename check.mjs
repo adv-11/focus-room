@@ -124,6 +124,27 @@ assert.deepEqual(evening.fromOldList(longList), {
 assert.deepEqual(evening.fromOldList([]).tasks.map((t) => t.text), ['', '', ''], 'an empty list gives an empty note');
 assert.deepEqual(evening.fromOldList('not a list'), { tasks: [0, 1, 2].map(() => ({ text: '', done: false, box: null })), extra: [] }, 'a broken list gives an empty note');
 
+// Starting from the monitor chooses the first unfinished priority, without replacing an existing session.
+const priorityRow = (text, done = false, box = '') => ({
+  text: { value: text }, box: { value: box }, row: { classList: { contains: () => done } },
+});
+const prepare = (rows, state) => {
+  const timer = { mode: 'focus', task: null, boxRow: null, total: 1500, remaining: 1500, ...state };
+  new Function('priorityRows', 'timer', 'settings', 'sessionLength',
+    `${source('boxMinutes')}\n${source('nextPriority')}\n${source('preparePriority')}\npreparePriority();`
+  )(rows, timer, { focus: 1500 }, () => timer.total);
+  return timer;
+};
+const priorities = [priorityRow('Finished', true), priorityRow('  Write the draft  ', false, '15'), priorityRow('Review', false, '45')];
+const prepared = prepare(priorities);
+assert.deepEqual([prepared.task, prepared.boxRow, prepared.remaining], ['Write the draft', 1, 900], 'skip completed tasks and use the selected time box');
+assert.equal(prepare([priorityRow('   '), priorityRow('Next')]).task, 'Next', 'skip blank priorities');
+assert.equal(prepare([priorityRow('Done', true)]).task, null, 'an empty note still allows a plain focus session');
+assert.equal(prepare(undefined).task, null, 'initial rendering before priorities load is safe');
+assert.equal(prepare(priorities, { task: 'Existing task' }).task, 'Existing task', 'keep an explicitly chosen task');
+assert.equal(prepare(priorities, { remaining: 720 }).remaining, 720, 'resuming a paused session keeps its remaining time');
+assert.equal(prepare(priorities, { mode: 'break' }).task, null, 'automatic breaks never select a task');
+
 // The time focused today, in the monitor's taskbar.
 assert.equal(evening.formatFocused(1500), '25m');
 assert.equal(evening.formatFocused(4500), '1h 15m');
