@@ -152,18 +152,23 @@
   /* The room on a grid: a side column each side of the monitor, the wall above the desk, and the desk itself (--desk tall, matching the room's desk).
      Left column: the priorities note on the wall, the diary on the desk. Middle: the monitor, as tall as the wall allows, standing on the desk.
      Right column: Settings, then the reminder board. Nothing is placed by hand, so nothing can overlap at any size.
-     Smaller windows keep everything in one scrolling column instead. */
+     Smaller windows scroll instead, with the timer first (see "Smaller windows" further down). */
   @media (min-width:1040px) and (min-height:600px){
     /* Each prefixed with .ui so it wins over the single-column rules for these parts further down. */
     .ui{
-      display:grid; grid-template-columns:var(--side) minmax(0,1fr) var(--side); grid-template-rows:auto minmax(0,1fr) var(--desk);
+      display:grid; grid-template-columns:var(--side) minmax(0,1fr) var(--side); grid-template-rows:40px minmax(0,1fr) var(--desk);
       align-items:stretch; column-gap:24px; padding-bottom:0; overflow:hidden;
+      /* Where the monitor's top edge is, from the top of row 2, worked out with the same sums that size the stage and the monitor:
+         the stage is the wall less the padding and the stand, the monitor as big as it fits at 16:10 and no wider than 720px. */
+      --stage-h:calc(100vh - clamp(16px,3vh,36px) - var(--desk) - var(--stand));
+      --stage-w:calc(100vw - 2*clamp(16px,3vw,40px) - 2*var(--side) - 48px);
+      --monitor-top:max(0px, var(--stage-h) - min(var(--stage-w)/1.6, var(--stage-h), 450px) - 40px);
     }
     .ui .topbar, .ui .hero{ display:contents; }
-    /* Beside the monitor: centred on the wall above the desk, less the monitor's stand. */
-    .ui .priorities{ grid-column:1; grid-row:2; align-self:center; width:auto; margin-bottom:var(--stand); }
-    .ui .room-settings{ grid-column:3; grid-row:1; justify-self:end; align-self:start; margin-bottom:12px; }
-    .ui .reminder-bell{ grid-column:3; grid-row:2; align-self:center; width:auto; max-height:calc(100% - var(--stand)); margin-bottom:var(--stand); overflow-y:auto; }
+    /* Beside the monitor, level with its top edge. */
+    .ui .priorities{ grid-column:1; grid-row:2; align-self:start; width:auto; margin-top:var(--monitor-top); }
+    .ui .room-settings{ grid-column:3; grid-row:1; justify-self:end; align-self:start; }
+    .ui .reminder-bell{ grid-column:3; grid-row:2; align-self:start; width:auto; margin-top:var(--monitor-top); max-height:calc(100% - var(--monitor-top) - var(--stand)); overflow-y:auto; }
     .ui .stage{ grid-column:2; grid-row:1 / 3; min-height:0; container-type:size; align-items:flex-end; padding-bottom:var(--stand); }
     .ui .monitor{ width:min(100cqw, 100cqh*1.6, 720px); } /* as big as the stage allows, keeping 16:10 */
     .ui .diary{ grid-column:1; grid-row:3; align-self:center; justify-self:start; }
@@ -384,6 +389,28 @@
   .next-reminder-label{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; line-height:1.5; }
   .next-reminder-when{ display:block; margin-top:2px; font-size:12px; color:var(--cream-dim); }
   .next-reminder:hover .next-reminder-label{ color:var(--amber-soft); }
+  /* On the chalkboard after two weeks without a backup: browsers can clear a site's saved data. */
+  .backup-nudge{ display:block; width:100%; padding:10px 0 13px; border:0; border-top:1px solid var(--glass-border); background:none; text-align:left; cursor:pointer; font-size:13px; color:var(--amber-soft); }
+  .backup-nudge[hidden]{ display:none; }
+  .backup-nudge:hover{ text-decoration:underline; text-underline-offset:3px; }
+
+  /* Smaller windows, like half a screen beside your work, or a phone: the timer first, then the note and the board side by side,
+     or one under the other on a phone. Settings stays in the top corner. */
+  @media (max-width:1039px), (max-height:599px){
+    .ui{
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-content:start; gap:16px;
+      grid-template-areas:"settings settings" "monitor monitor" "note board" "diary diary";
+    }
+    .ui .topbar, .ui .hero{ display:contents; }
+    .ui .room-settings{ grid-area:settings; justify-self:end; }
+    .ui .stage{ grid-area:monitor; }
+    .ui .priorities{ grid-area:note; align-self:start; width:auto; }
+    .ui .reminder-bell{ grid-area:board; align-self:start; width:auto; }
+    .ui .diary{ grid-area:diary; justify-self:center; }
+  }
+  @media (max-width:599px){
+    .ui{ grid-template-columns:minmax(0,1fr); grid-template-areas:"settings" "monitor" "note" "board" "diary"; }
+  }
 
   .bell{
     color-scheme:dark;
@@ -1056,6 +1083,7 @@
         <span class="next-reminder-label" id="nextReminderLabel"></span>
         <span class="next-reminder-when" id="nextReminderWhen"></span>
       </button>
+      <button class="backup-nudge" id="backupNudge" type="button" aria-haspopup="dialog" hidden></button>
     </div>
     <button class="room-settings" id="settingsBtn" type="button" aria-haspopup="dialog">
       <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M8.32 2.58c.1-.44.5-.75.95-.75h1.460c.45 0 .84.31.95.75l.24.99c.42.14.82.33 1.19.56l.9-.5a.98.98 0 0 1 1.18.16l1.03 1.03c.32.32.38.8.16 1.18l-.5.9c.23.37.42.77.56 1.19l.99.24c.44.1.75.5.75.95v1.46c0 .45-.31.84-.75.95l-.99.24a5.6 5.6 0 0 1-.56 1.19l.5.9a.98.98 0 0 1-.16 1.18l-1.03 1.03a.98.98 0 0 1-1.18.16l-.9-.5c-.37.23-.77.42-1.19.56l-.24.99c-.1.44-.5.75-.95.75H9.27c-.45 0-.84-.31-.95-.75l-.24-.99a5.6 5.6 0 0 1-1.19-.56l-.9.5a.98.98 0 0 1-1.18-.16l-1.03-1.03a.98.98 0 0 1-.16-1.18l.5-.9a5.6 5.6 0 0 1-.56-1.19l-.99-.24a.98.98 0 0 1-.75-.95V9.27c0-.45.31-.84.75-.95l.99-.24c.14-.42.33-.82.56-1.19l-.5-.9a.98.98 0 0 1 .16-1.18l1.03-1.03a.98.98 0 0 1 1.18-.16l.9.5c.37-.23.77-.42 1.19-.56l.24-.99ZM10 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>
@@ -1249,7 +1277,7 @@
       <button class="link-btn" id="testNotesBtn" type="button">Test notifications</button>
     </div>
     <h3 class="settings-section">Back up your room</h3>
-    <p class="panel-hint">Everything here lives only in this browser: reminders, the repeating timer, priorities, the brain dump, your focus history and your timer settings. Download a copy now and then and keep it somewhere safe.</p>
+    <p class="panel-hint">Everything here lives only in this browser: reminders, the repeating timer, priorities, the brain dump, your focus history and your timer settings. Browsers can clear a site's data, so download a copy now and then and keep it somewhere safe. The chalkboard reminds you after two weeks without one.</p>
     <p class="panel-hint" id="roomBackupLast"></p>
     <div class="backup-row">
       <button type="button" class="ghost-btn" id="roomBackupDownload">Download backup</button>
@@ -1514,7 +1542,15 @@
     updateStreak();
     saveJSON(STATS_KEY, stats);
     saveJSON(HISTORY_KEY, logSession(loadHistory(), todayStr(), seconds, task));
+    askToKeepData();
     return true;
+  }
+  // Asks the browser not to clear the room's data when the disk runs low. Chrome decides quietly; Firefox asks you once.
+  var askedToKeep = false;
+  function askToKeepData(){
+    if(askedToKeep || !navigator.storage || !navigator.storage.persist) return;
+    askedToKeep = true;
+    navigator.storage.persisted().then(function(kept){ if(!kept) return navigator.storage.persist(); }).catch(function(){});
   }
   function completeSession(){
     var saved = loadJSON(TIMER_KEY, null);
@@ -2979,16 +3015,28 @@
   var LAST_BACKUP_KEY = 'lockedInRoom.lastBackup.v1';
   var roomBackupStatus = document.getElementById('roomBackupStatus');
   var roomBackupFile = document.getElementById('roomBackupFile');
+  var backupNudgeEl = document.getElementById('backupNudge');
   function showLastBackup() {
     var last = null;
     try { last = localStorage.getItem(LAST_BACKUP_KEY); } catch (e) {}
     document.getElementById('roomBackupLast').textContent = last ? 'Last downloaded on ' + last + '.' : "You haven't downloaded a backup yet.";
+    var due = backupDue(last, Object.keys(loadHistory()), todayStr());
+    backupNudgeEl.hidden = !due;
+    backupNudgeEl.textContent = due ? (last ? 'No backup for ' + daysBetween(last, todayStr()) + ' days.' : 'Never backed up.') + ' Back up your room ›' : '';
   }
+  // Two weeks of focus history, or two weeks since the last backup. A first visit with nothing saved isn't nagged.
+  function backupDue(lastBackup, historyDays, today) {
+    var since = lastBackup || historyDays.slice().sort()[0];
+    return !!since && daysBetween(since, today) >= 14;
+  }
+  showLastBackup();
+  backupNudgeEl.addEventListener('click', function () { settingsBtn.click(); });
   settingsBtn.addEventListener('click', function () {
     setStatus(roomBackupStatus, '');
     showLastBackup();
   });
   document.getElementById('roomBackupDownload').addEventListener('click', function () {
+    askToKeepData();
     downloadJson(fullBackupText(), 'focus-room-backup-' + todayStr() + '.json', roomBackupStatus);
     if (roomBackupStatus.classList.contains('success')) {
       try { localStorage.setItem(LAST_BACKUP_KEY, todayStr()); } catch (e) {}

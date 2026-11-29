@@ -17,7 +17,7 @@ const source = (name) => {
   assert.ok(found, `function ${name} not found in index.html`);
   return found[0];
 };
-const names = ['pad', 'nowHHMM', 'skipDateFor', 'rawMinutesDiff', 'sortKey', 'nextStartTime', 'isOverdue', 'describeReminder', 'describeCountdown', 'isDue', 'nextNudgeAt', 'parseDuration', 'todayStr', 'daysBetween', 'updateStreak', 'checkRollover', 'countsAsSession', 'formatFocused', 'validTasks', 'fromOldList', 'leftOutOfBackups', 'isBackupKey', 'listItemsOk', 'readBackup', 'dayEntry', 'logSession', 'weekRows'];
+const names = ['pad', 'nowHHMM', 'skipDateFor', 'rawMinutesDiff', 'sortKey', 'nextStartTime', 'isOverdue', 'describeReminder', 'describeCountdown', 'isDue', 'nextNudgeAt', 'parseDuration', 'todayStr', 'daysBetween', 'updateStreak', 'checkRollover', 'countsAsSession', 'formatFocused', 'validTasks', 'fromOldList', 'leftOutOfBackups', 'isBackupKey', 'listItemsOk', 'readBackup', 'dayEntry', 'logSession', 'weekRows', 'backupDue'];
 const rulesAt = (when, stats) => {
   class FakeDate extends Date {
     constructor(...args) { args.length ? super(...args) : super(when); }
@@ -198,6 +198,13 @@ const history = (value) => ({ lockedInRoomBackup: { 'lockedInRoom.history.v1': J
 assert.ok(evening.readBackup(history(log)), 'a real history restores');
 assert.equal(evening.readBackup(history({ '2026-10-20': { sessions: '3', focusedSec: 0, tasks: {} } })), null, 'a day with broken numbers');
 assert.equal(evening.readBackup(history([])), null, 'a history that is a list');
+
+// The chalkboard's backup reminder.
+assert.ok(!evening.backupDue(null, [], '2026-10-20'), 'a first visit with nothing saved is not nagged');
+assert.ok(!evening.backupDue(null, ['2026-10-19', '2026-10-10'], '2026-10-20'), 'under two weeks of history');
+assert.ok(evening.backupDue(null, ['2026-10-19', '2026-10-06'], '2026-10-20'), 'two weeks of history and never backed up');
+assert.ok(!evening.backupDue('2026-10-15', ['2026-09-01'], '2026-10-20'), 'a recent backup covers old history');
+assert.ok(evening.backupDue('2026-10-06', [], '2026-10-20'), 'two weeks since the last backup');
 
 // The time focused today, in the monitor's taskbar.
 assert.equal(evening.formatFocused(1500), '25m');
