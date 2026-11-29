@@ -998,7 +998,6 @@
   var stats = loadJSON(STATS_KEY, null);
   if(!stats || typeof stats !== 'object'){ stats = { date: todayStr(), focusedSec:0, sessions:0, streak:0, lastActiveDate:null }; } // anything else would stop the page loading
   else if(typeof stats.focusedSec !== 'number'){ stats.focusedSec = Math.round((stats.focusedMin||0)*60); delete stats.focusedMin; }
-  checkRollover(); // a new day since the page was last open
 
   /* ---------- history: each day's sessions, time, tasks and early stops, for the week in Settings ---------- */
   var HISTORY_KEY = 'lockedInRoom.history.v1'; // never pruned: about 100 bytes a day
@@ -1054,19 +1053,30 @@
     priorityCleared: false // Reset leaves the monitor clear until a priority is explicitly chosen.
   };
   // Reminders and the repeating timer that rang during focus, shown once it ends or stops. Urgent reminders don't wait.
-  // shortcut: kept in this tab only, so closing it mid-session drops the pop-up (the chalkboard still lists the reminder).
-  var held = [];
+  // Saved rather than kept in the tab, so a tab closed mid-session doesn't lose them, and whichever tab is open shows them.
+  var HELD_KEY = 'lockedInRoom.held.v1';
   function isFocusing(){
     return timer.running && timer.mode === 'focus';
   }
+  function heldNotes(){
+    var held = loadJSON(HELD_KEY, []);
+    return Array.isArray(held) ? held : [];
+  }
+  function dropHeld(matches){
+    var held = heldNotes(), kept = held.filter(function(n){ return !matches(n); });
+    if(kept.length !== held.length) saveJSON(HELD_KEY, kept);
+  }
   function ring(kind, text, id, urgent){ // now, or once focus ends
     if(urgent || !isFocusing()) showNote(kind, text, id);
-    else held.push({ kind:kind, text:text, id:id });
+    else saveJSON(HELD_KEY, heldNotes().concat({ kind:kind, text:text, id:id }));
   }
+  var timerRestored = false; // until the saved timer is back, a reload's first redraws see a stopped timer
   function releaseHeld(){ // called on every redraw: once focus has ended or stopped, what waited rings
-    if(isFocusing()) return;
+    if(!timerRestored || isFocusing()) return;
+    var held = heldNotes();
+    if(!held.length) return;
+    saveJSON(HELD_KEY, []); // emptied first, so another tab redrawing next doesn't show them twice
     held.forEach(function(n){ showNote(n.kind, n.text, n.id); });
-    held = [];
   }
 
   function sessionLength(){ return timer.total || settings[timer.mode]; } // timers saved before time boxes have no total
@@ -1171,26 +1181,28 @@
     if(timer.running){ tickHandle = setInterval(tick, 250); tick(); }
     render(); // tick only redraws when the seconds change, and the mode or button may have
   }
-  function updateStreak(){
-    var today = todayStr();
-    if(stats.lastActiveDate !== today){
-      stats.streak = (daysBetween(stats.lastActiveDate, today) === 1) ? stats.streak+1 : 1;
-      stats.lastActiveDate = today;
-    }
+  function updateStreak(day){ // day: when the session ended, today unless given
+    day = day || todayStr();
+    if(stats.lastActiveDate && stats.lastActiveDate >= day) return; // that day already counts
+    stats.streak = (daysBetween(stats.lastActiveDate, day) === 1) ? stats.streak+1 : 1;
+    stats.lastActiveDate = day;
   }
   // Very short timers are for testing, so they don't touch the streak or totals.
   function countsAsSession(seconds){
     return seconds >= 600;
   }
-  function creditSession(seconds, task){ // true if it counted
+  function creditSession(seconds, task, day){ // true if it counted. day: when it ended, if the page was closed then
     if(!countsAsSession(seconds)) return false;
+    day = day || todayStr();
     stats = loadJSON(STATS_KEY, stats); // another tab may have added to it
-    checkRollover();
-    stats.sessions += 1;
-    stats.focusedSec += seconds;
-    updateStreak();
+    if(day === todayStr()){ // the taskbar's totals are today's only; an earlier day still counts toward the streak and the week
+      checkRollover();
+      stats.sessions += 1;
+      stats.focusedSec += seconds;
+    }
+    updateStreak(day);
     saveJSON(STATS_KEY, stats);
-    saveJSON(HISTORY_KEY, logSession(loadHistory(), todayStr(), seconds, task));
+    saveJSON(HISTORY_KEY, logSession(loadHistory(), day, seconds, task));
     askToKeepData();
     return true;
   }
@@ -1472,7 +1484,12 @@
 
   // Distraction catcher: D during a focus session jots a thought onto the last written page without stopping the timer, and the break note lists them.
   var catchEl = document.getElementById('catchDialog'), catchInput = document.getElementById('catchInput');
-  var caught = []; // shortcut: kept in this tab only, so a session that ends in another tab won't list them (they're still in the diary)
+  // Saved until a break pop-up lists them, whichever tab that is in. One caught in a session that was reset waits for the next break.
+  var CAUGHT_KEY = 'lockedInRoom.caught.v1';
+  function caughtThoughts(){
+    var caught = loadJSON(CAUGHT_KEY, []);
+    return Array.isArray(caught) ? caught : [];
+  }
   // Keys: D catches a thought during focus, Space starts or pauses. Not while typing, and not on a button, where Space presses it.
   document.addEventListener('keydown', function(e){
     if(e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector('dialog[open]')) return;
@@ -1494,7 +1511,7 @@
     while(pages.length <= i) pages.push('');
     pages[i] = (pages[i].trim() ? pages[i].replace(/\s+$/, '') + '\n' : '') + '- ' + text;
     savePages();
-    caught.push(text);
+    saveJSON(CAUGHT_KEY, caughtThoughts().concat(text));
   });
 
   /* ---------- top three priorities (one sticky note) ---------- */
@@ -1599,13 +1616,15 @@
   var savedTimer = loadJSON(TIMER_KEY, null);
   if(savedTimer && MODE_LABELS[savedTimer.mode] && typeof savedTimer.remaining === 'number'){
     if(savedTimer.running && savedTimer.endAt <= Date.now()){
-      // shortcut: a session that ended on an earlier day isn't credited, since stats only hold today; store history if that matters.
-      if(savedTimer.mode === 'focus' && todayStr(new Date(savedTimer.endAt)) === todayStr()) creditSession(savedTimer.total || settings.focus, savedTimer.task);
+      // It ended while the page was closed: counted on the day it ended.
+      if(savedTimer.mode === 'focus') creditSession(savedTimer.total || settings.focus, savedTimer.task, todayStr(new Date(savedTimer.endAt)));
       saveTimer();
     } else {
       applyTimer(savedTimer);
     }
   }
+  checkRollover(); // a new day since the page was last open. After the credit above, so a session that ended yesterday keeps the streak going
+  timerRestored = true;
   window.addEventListener('storage', function(e){
     if(e.key === TIMER_KEY) applyTimer(loadJSON(e.key, timer));
     else if(e.key === TIMER_SETTINGS_KEY){ settings = loadJSON(e.key, settings); render(); renderPriorities(); }
@@ -2085,12 +2104,12 @@
   }
 
   function removeReminderNote(id) {
-    held = held.filter(function (n) { return n.id !== id; });
+    dropHeld(function (n) { return n.id === id; });
     document.querySelectorAll('#pendingNotes .note').forEach(function (note) { if (note.dataset.id === id) note.remove(); });
   }
 
   function removeTimerNotes() {
-    held = held.filter(function (n) { return n.kind !== 'timer'; });
+    dropHeld(function (n) { return n.kind === 'timer'; });
     removeNotes('[data-kind="timer"]');
   }
 
@@ -2101,8 +2120,9 @@
     var text = 'Focus session done' + (task ? ': ' + task : '') + '.';
     if (counted) text += ' That\'s ' + stats.sessions + ' today (' + formatFocused(stats.focusedSec) + ').'; // a little reward for the one just finished
     showNote('session', text + ' Break time: get up and move.');
+    var caught = caughtThoughts();
+    if (caught.length) saveJSON(CAUGHT_KEY, []);
     caught.forEach(function (thought) { showNote('session', 'Caught: ' + thought); });
-    caught = [];
   }
 
   // A note is just the text the takeover lists, kept in the hidden #pendingNotes list.
@@ -2523,8 +2543,9 @@
 
   // These belong to this browser right now, not to what's backed up. Restored, the last-backup date would show an older date than the file's own,
   // and a running timer would start an old session again, or count it a second time once it had ended.
+  // Pop-ups waiting for the end of a session belong to that session, not to a backup either.
   function leftOutOfBackups(key) {
-    return key === 'lockedInRoom.lastBackup.v1' || key === 'lockedInRoom.timer.v1';
+    return /^lockedInRoom\.(lastBackup|timer|held|caught)\.v1$/.test(key);
   }
   function isBackupKey(key) {
     return key.indexOf('lockedInRoom.') === 0 && !leftOutOfBackups(key);

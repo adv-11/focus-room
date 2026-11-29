@@ -98,7 +98,12 @@ assert.deepEqual(streakAfterSession('2026-10-21T09:00:00', statsOn('2026-10-21',
 assert.deepEqual(streakAfterSession('2026-10-21T09:00:00', statsOn('2026-10-21', '2026-10-21', 3)), [3, '2026-10-21'], 'a second session the same day adds nothing');
 assert.deepEqual(streakAfterSession('2026-10-21T09:00:00', statsOn('2026-10-21', '2026-10-18', 3)), [1, '2026-10-21'], 'a missed day starts over');
 assert.deepEqual(streakAfterSession('2026-10-21T09:00:00', statsOn('2026-10-21', null, 0)), [1, '2026-10-21'], 'the first session ever');
-assert.equal(evening.daysBetween('2026-11-01', '2026-11-02'), 1, 'a 25-hour day when clocks go back');
+const streakForDay = (day, stats) => {
+  rulesAt('2026-10-21T09:00:00', stats).updateStreak(day);
+  return [stats.streak, stats.lastActiveDate];
+};
+assert.deepEqual(streakForDay('2026-10-20', statsOn('2026-10-19', '2026-10-19', 5)), [6, '2026-10-20'], 'a session that ended yesterday while the page was closed still counts');
+assert.deepEqual(streakForDay('2026-10-19', statsOn('2026-10-20', '2026-10-20', 5)), [5, '2026-10-20'], 'an earlier day than the last active one changes nothing');assert.equal(evening.daysBetween('2026-11-01', '2026-11-02'), 1, 'a 25-hour day when clocks go back');
 assert.equal(evening.daysBetween('2026-03-08', '2026-03-09'), 1, 'a 23-hour day when clocks go forward');
 
 const afterRollover = (today, stats) => {
@@ -150,14 +155,15 @@ assert.equal(prepare(priorities, { priorityCleared: true }).task, null, 'Start f
 const noteBeforeReset = JSON.stringify(priorities);
 const resetResult = new Function('priorityRows', `
   var timer = { mode:'focus', running:true, endAt:123, remaining:540, total:900, task:'Write the draft', boxRow:1 };
-  var settings = { focus:1500, break:300 }, tickHandle = 123, saved, held = [];
+  var settings = { focus:1500, break:300 }, tickHandle = 123, saved, HELD_KEY = 'held', timerRestored = true;
+  function loadJSON(key, fallback){ return fallback; } function saveJSON(){}
   var digitsEl = {}, startBtn = {}, skipBtn = { style:{} }, ringProgress = { style:{} }, CIRC = 578;
   var ringNote = { classList:{ toggle:function(){} } };
   var document = { body:{ classList:{ toggle:function(){} } } };
   var MODE_START_LABELS = { focus:'Start focus', break:'Start break' };
   function clearInterval(){} function renderTitle(){} function markBoxedPriority(){}
   function saveTimer(){ saved = JSON.parse(JSON.stringify(timer)); }
-  ${['pad', 'formatMMSS', 'boxMinutes', 'nextPriority', 'sessionLength', 'startFresh', 'preparePriority', 'reset', 'render', 'applyTimer', 'isFocusing', 'releaseHeld'].map(source).join('\n')}
+  ${['pad', 'formatMMSS', 'boxMinutes', 'nextPriority', 'sessionLength', 'startFresh', 'preparePriority', 'reset', 'render', 'applyTimer', 'isFocusing', 'heldNotes', 'releaseHeld'].map(source).join('\n')}
   reset();
   var display = [digitsEl.textContent, ringNote.textContent, startBtn.textContent];
   preparePriority();
@@ -201,24 +207,34 @@ assert.equal(evening.readBackup(history([])), null, 'a history that is a list');
 
 // During focus, reminders and the repeating timer wait for it to end; urgent reminders don't.
 const rings = new Function(`
-  var timer = { running:true, mode:'focus' }, held = [], shown = [];
+  var timer = { running:true, mode:'focus' }, shown = [], store = {}, HELD_KEY = 'held', timerRestored = true;
+  function loadJSON(key, fallback){ return key in store ? JSON.parse(store[key]) : fallback; }
+  function saveJSON(key, value){ store[key] = JSON.stringify(value); }
   function showNote(kind, text, id){ shown.push(text); }
-  ${['isFocusing', 'ring', 'releaseHeld'].map(source).join('\n')}
+  ${['isFocusing', 'heldNotes', 'dropHeld', 'ring', 'releaseHeld'].map(source).join('\n')}
   ring('reminder', 'Stretch', 'r1');
   ring('timer', 'Drink water');
+  ring('reminder', 'Deleted meanwhile', 'r4');
+  dropHeld(function(n){ return n.id === 'r4'; });
   ring('reminder', 'Leave for the airport', 'r2', true);
-  var during = shown.slice();
+  var during = shown.slice(), saved = JSON.parse(store.held).map(function(n){ return n.text; });
   releaseHeld();
   var stillFocusing = shown.slice();
-  timer.running = false; // paused, reset or on to the break
+  timerRestored = false; timer.running = false; // a reload, before the saved running timer is back
+  releaseHeld();
+  var beforeRestore = shown.length;
+  timerRestored = true; // paused, reset or on to the break
   releaseHeld();
   var after = shown.slice();
   releaseHeld();
   timer.mode = 'break'; timer.running = true;
   ring('reminder', 'Call back', 'r3');
-  return { during, stillFocusing, after, again:shown.length, onBreak:shown[shown.length-1] };
+  store.held = '"broken"'; timer.running = false; releaseHeld(); // a damaged value is ignored
+  return { during, saved, stillFocusing, beforeRestore, after, again:shown.length, onBreak:shown[shown.length-1] };
 `)();
+assert.equal(rings.beforeRestore, 1, "a reload's first redraw, before the saved timer is back, lets nothing out");
 assert.deepEqual(rings.during, ['Leave for the airport'], 'only the urgent one interrupts focus');
+assert.deepEqual(rings.saved, ['Stretch', 'Drink water'], 'the held ones are saved, so closing the tab keeps them, and a deleted one goes');
 assert.deepEqual(rings.stillFocusing, rings.during, 'nothing comes out while focus goes on');
 assert.deepEqual(rings.after, ['Leave for the airport', 'Stretch', 'Drink water'], 'the rest ring once focus stops');
 assert.equal(rings.again, 4, 'each held one rings once, then a break rings at once');
@@ -246,6 +262,7 @@ assert.deepEqual(evening.readBackup(backupOf(older)), { 'lockedInRoom.reminders.
 const withTimer = { ...good, 'lockedInRoom.timer.v1': '{"mode":"focus","running":true,"endAt":1}', 'lockedInRoom.lastBackup.v1': '"2026-10-20"' };
 assert.deepEqual(evening.readBackup(backupOf(withTimer)), good, "a running timer isn't restored, so an old session can't start again or count twice");
 assert.ok(!evening.isBackupKey('lockedInRoom.timer.v1') && evening.isBackupKey('lockedInRoom.stats.v1'), 'the timer is not backed up; the stats are');
+assert.ok(!evening.isBackupKey('lockedInRoom.held.v1') && !evening.isBackupKey('lockedInRoom.caught.v1'), "pop-ups waiting for a session's end are not backed up");
 assert.equal(evening.readBackup(backupOf({ 'lockedInRoom.priorities.v1': '[{"done":true}]' })), null, 'a priority with no text');
 assert.equal(evening.readBackup(backupOf({ 'someone.elses.key': '1' })), null, 'an unknown key');
 assert.equal(evening.readBackup(backupOf({ 'lockedInRoom.todos.v1': 'not json' })), null, 'broken JSON');
