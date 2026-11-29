@@ -969,6 +969,10 @@
   function saveJSON(key, val){
     try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){ warnSaveFailed(); }
   }
+  function loadList(key){ // a saved list, or an empty one if it's missing or damaged
+    var list = loadJSON(key, []);
+    return Array.isArray(list) ? list : [];
+  }
 
   // Our own keys, not the old Lamplight page's ssr_ ones: it reads a short timer as minutes and leaves yesterday's time in the stats.
   var TIMER_SETTINGS_KEY = 'lockedInRoom.timerSettings.v1', STATS_KEY = 'lockedInRoom.stats.v1', TIMER_KEY = 'lockedInRoom.timer.v1';
@@ -985,19 +989,26 @@
 
   /* ---------- settings (focus / break lengths, in seconds) ---------- */
   var DEFAULT_SETTINGS = { v:2, focus:1500, "break":300 };
-  var settings = (function(){
+  // Read on load and whenever another tab saves them; anything damaged falls back to the defaults.
+  function loadSettings(){
     var stored = loadJSON(TIMER_SETTINGS_KEY, null);
     if(!stored || typeof stored.focus !== 'number') return Object.assign({}, DEFAULT_SETTINGS);
     // Time boxes used to change the default too; v2 puts it back to 25 minutes once, and from then on only editing the timer changes it.
     var focus = stored.v === 2 ? stored.focus : DEFAULT_SETTINGS.focus;
     return { v:2, focus:focus, "break": (typeof stored["break"] === 'number') ? stored["break"] : DEFAULT_SETTINGS["break"] };
-  })();
+  }
+  var settings = loadSettings();
   saveJSON(TIMER_SETTINGS_KEY, settings);
 
   /* ---------- stats: today's sessions and focused time, and the streak, shown in the monitor's taskbar ---------- */
-  var stats = loadJSON(STATS_KEY, null);
-  if(!stats || typeof stats !== 'object'){ stats = { date: todayStr(), focusedSec:0, sessions:0, streak:0, lastActiveDate:null }; } // anything else would stop the page loading
-  else if(typeof stats.focusedSec !== 'number'){ stats.focusedSec = Math.round((stats.focusedMin||0)*60); delete stats.focusedMin; }
+  // Read on load, when a session ends and when another tab saves them. Anything but a stats record would stop the page, so it starts fresh.
+  function loadStats(){
+    var saved = loadJSON(STATS_KEY, null);
+    if(!saved || typeof saved !== 'object' || Array.isArray(saved)) return { date: todayStr(), focusedSec:0, sessions:0, streak:0, lastActiveDate:null };
+    if(typeof saved.focusedSec !== 'number'){ saved.focusedSec = Math.round((saved.focusedMin||0)*60); delete saved.focusedMin; }
+    return saved;
+  }
+  var stats = loadStats();
 
   /* ---------- history: each day's sessions, time, tasks and early stops, for the week in Settings ---------- */
   var HISTORY_KEY = 'lockedInRoom.history.v1'; // never pruned: about 100 bytes a day
@@ -1058,22 +1069,18 @@
   function isFocusing(){
     return timer.running && timer.mode === 'focus';
   }
-  function heldNotes(){
-    var held = loadJSON(HELD_KEY, []);
-    return Array.isArray(held) ? held : [];
-  }
   function dropHeld(matches){
-    var held = heldNotes(), kept = held.filter(function(n){ return !matches(n); });
+    var held = loadList(HELD_KEY), kept = held.filter(function(n){ return !matches(n); });
     if(kept.length !== held.length) saveJSON(HELD_KEY, kept);
   }
   function ring(kind, text, id, urgent){ // now, or once focus ends
     if(urgent || !isFocusing()) showNote(kind, text, id);
-    else saveJSON(HELD_KEY, heldNotes().concat({ kind:kind, text:text, id:id }));
+    else saveJSON(HELD_KEY, loadList(HELD_KEY).concat({ kind:kind, text:text, id:id }));
   }
   var timerRestored = false; // until the saved timer is back, a reload's first redraws see a stopped timer
   function releaseHeld(){ // called on every redraw: once focus has ended or stopped, what waited rings
     if(!timerRestored || isFocusing()) return;
-    var held = heldNotes();
+    var held = loadList(HELD_KEY);
     if(!held.length) return;
     saveJSON(HELD_KEY, []); // emptied first, so another tab redrawing next doesn't show them twice
     held.forEach(function(n){ showNote(n.kind, n.text, n.id); });
@@ -1194,7 +1201,7 @@
   function creditSession(seconds, task, day){ // true if it counted. day: when it ended, if the page was closed then
     if(!countsAsSession(seconds)) return false;
     day = day || todayStr();
-    stats = loadJSON(STATS_KEY, stats); // another tab may have added to it
+    stats = loadStats(); // another tab may have added to it
     if(day === todayStr()){ // the taskbar's totals are today's only; an earlier day still counts toward the streak and the week
       checkRollover();
       stats.sessions += 1;
@@ -1330,12 +1337,13 @@
   var clockTime = document.getElementById('clockTime'), clockDate = document.getElementById('clockDate');
   var WEEKDAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function formatClock(hhmm){ // "23:15" -> "11:15 PM", as the monitor's clock and the chalkboard show times
+    var h = parseInt(hhmm, 10);
+    return (h % 12 || 12) + ':' + hhmm.slice(3, 5) + ' ' + (h >= 12 ? 'PM' : 'AM');
+  }
   function renderClock(){
     var d = new Date();
-    var h = d.getHours(), m = d.getMinutes();
-    var suffix = h >= 12 ? 'PM' : 'AM';
-    var h12 = h % 12; if(h12 === 0) h12 = 12;
-    clockTime.textContent = h12+':'+pad(m)+' '+suffix;
+    clockTime.textContent = formatClock(nowHHMM());
     clockDate.textContent = WEEKDAYS[d.getDay()]+', '+MONTHS[d.getMonth()]+' '+d.getDate();
   }
 
@@ -1486,10 +1494,6 @@
   var catchEl = document.getElementById('catchDialog'), catchInput = document.getElementById('catchInput');
   // Saved until a break pop-up lists them, whichever tab that is in. One caught in a session that was reset waits for the next break.
   var CAUGHT_KEY = 'lockedInRoom.caught.v1';
-  function caughtThoughts(){
-    var caught = loadJSON(CAUGHT_KEY, []);
-    return Array.isArray(caught) ? caught : [];
-  }
   // Keys: D catches a thought during focus, Space starts or pauses. Not while typing, and not on a button, where Space presses it.
   document.addEventListener('keydown', function(e){
     if(e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector('dialog[open]')) return;
@@ -1511,7 +1515,7 @@
     while(pages.length <= i) pages.push('');
     pages[i] = (pages[i].trim() ? pages[i].replace(/\s+$/, '') + '\n' : '') + '- ' + text;
     savePages();
-    saveJSON(CAUGHT_KEY, caughtThoughts().concat(text));
+    saveJSON(CAUGHT_KEY, loadList(CAUGHT_KEY).concat(text));
   });
 
   /* ---------- top three priorities (one sticky note) ---------- */
@@ -1627,8 +1631,8 @@
   timerRestored = true;
   window.addEventListener('storage', function(e){
     if(e.key === TIMER_KEY) applyTimer(loadJSON(e.key, timer));
-    else if(e.key === TIMER_SETTINGS_KEY){ settings = loadJSON(e.key, settings); render(); renderPriorities(); }
-    else if(e.key === STATS_KEY){ stats = loadJSON(e.key, stats); renderProgress(); }
+    else if(e.key === TIMER_SETTINGS_KEY){ settings = loadSettings(); render(); renderPriorities(); }
+    else if(e.key === STATS_KEY){ stats = loadStats(); renderProgress(); }
     else if(e.key === PRIORITIES_KEY) renderPriorities();
     else if(e.key === BRAIN_DUMP_KEY && !diaryEl.open) pages = loadPages(); // an open diary keeps what you're typing
   });
@@ -2120,7 +2124,7 @@
     var text = 'Focus session done' + (task ? ': ' + task : '') + '.';
     if (counted) text += ' That\'s ' + stats.sessions + ' today (' + formatFocused(stats.focusedSec) + ').'; // a little reward for the one just finished
     showNote('session', text + ' Break time: get up and move.');
-    var caught = caughtThoughts();
+    var caught = loadList(CAUGHT_KEY);
     if (caught.length) saveJSON(CAUGHT_KEY, []);
     caught.forEach(function (thought) { showNote('session', 'Caught: ' + thought); });
   }
@@ -2282,7 +2286,7 @@
     var nextWhen = upcoming ? describeCountdown(sortKey(upcoming)) : '';
     nextReminderEl.hidden = !upcoming;
     nextReminderLabelEl.textContent = upcoming ? upcoming.label : '';
-    nextReminderWhenEl.textContent = upcoming ? 'Next at ' + upcoming.time + ' · ' + nextWhen : '';
+    nextReminderWhenEl.textContent = upcoming ? 'Next at ' + formatClock(upcoming.time) + ' · ' + nextWhen : '';
     nextReminderEl.title = upcoming ? upcoming.label + ' — ' + nextReminderWhenEl.textContent + '. Open all reminders' : '';
     var signature = JSON.stringify([overdue.map(idAndLabel), started.map(idAndLabel)]);
     if (signature === lastBellSignature) return;

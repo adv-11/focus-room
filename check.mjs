@@ -17,7 +17,7 @@ const source = (name) => {
   assert.ok(found, `function ${name} not found in index.html`);
   return found[0];
 };
-const names = ['pad', 'nowHHMM', 'skipDateFor', 'rawMinutesDiff', 'sortKey', 'nextStartTime', 'isOverdue', 'describeReminder', 'describeCountdown', 'isDue', 'nextNudgeAt', 'parseDuration', 'todayStr', 'daysBetween', 'updateStreak', 'checkRollover', 'countsAsSession', 'formatFocused', 'validTasks', 'fromOldList', 'leftOutOfBackups', 'isBackupKey', 'listItemsOk', 'readBackup', 'dayEntry', 'logSession', 'weekRows', 'backupDue'];
+const names = ['pad', 'nowHHMM', 'skipDateFor', 'rawMinutesDiff', 'sortKey', 'nextStartTime', 'isOverdue', 'describeReminder', 'describeCountdown', 'isDue', 'nextNudgeAt', 'parseDuration', 'todayStr', 'daysBetween', 'updateStreak', 'checkRollover', 'countsAsSession', 'formatFocused', 'validTasks', 'fromOldList', 'leftOutOfBackups', 'isBackupKey', 'listItemsOk', 'readBackup', 'dayEntry', 'logSession', 'weekRows', 'backupDue', 'formatClock'];
 const rulesAt = (when, stats) => {
   class FakeDate extends Date {
     constructor(...args) { args.length ? super(...args) : super(when); }
@@ -163,7 +163,7 @@ const resetResult = new Function('priorityRows', `
   var MODE_START_LABELS = { focus:'Start focus', break:'Start break' };
   function clearInterval(){} function renderTitle(){} function markBoxedPriority(){}
   function saveTimer(){ saved = JSON.parse(JSON.stringify(timer)); }
-  ${['pad', 'formatMMSS', 'boxMinutes', 'nextPriority', 'sessionLength', 'startFresh', 'preparePriority', 'reset', 'render', 'applyTimer', 'isFocusing', 'heldNotes', 'releaseHeld'].map(source).join('\n')}
+  ${['pad', 'formatMMSS', 'boxMinutes', 'nextPriority', 'sessionLength', 'startFresh', 'preparePriority', 'reset', 'render', 'applyTimer', 'isFocusing', 'loadList', 'releaseHeld'].map(source).join('\n')}
   reset();
   var display = [digitsEl.textContent, ringNote.textContent, startBtn.textContent];
   preparePriority();
@@ -211,7 +211,7 @@ const rings = new Function(`
   function loadJSON(key, fallback){ return key in store ? JSON.parse(store[key]) : fallback; }
   function saveJSON(key, value){ store[key] = JSON.stringify(value); }
   function showNote(kind, text, id){ shown.push(text); }
-  ${['isFocusing', 'heldNotes', 'dropHeld', 'ring', 'releaseHeld'].map(source).join('\n')}
+  ${['isFocusing', 'loadList', 'dropHeld', 'ring', 'releaseHeld'].map(source).join('\n')}
   ring('reminder', 'Stretch', 'r1');
   ring('timer', 'Drink water');
   ring('reminder', 'Deleted meanwhile', 'r4');
@@ -239,6 +239,36 @@ assert.deepEqual(rings.stillFocusing, rings.during, 'nothing comes out while foc
 assert.deepEqual(rings.after, ['Leave for the airport', 'Stretch', 'Drink water'], 'the rest ring once focus stops');
 assert.equal(rings.again, 4, 'each held one rings once, then a break rings at once');
 assert.equal(rings.onBreak, 'Call back');
+
+// Crediting a finished session: today's totals only for today; an earlier day goes to its own history and the streak.
+const credit = (store, calls) => {
+  class FakeDate extends Date {
+    constructor(...args) { args.length ? super(...args) : super('2026-10-21T09:00:00'); }
+  }
+  return new Function('Date', 'store', 'calls', `
+    var STATS_KEY = 'stats', HISTORY_KEY = 'history', stats;
+    function loadJSON(key, fallback){ return key in store ? JSON.parse(store[key]) : fallback; }
+    function saveJSON(key, value){ store[key] = JSON.stringify(value); }
+    function askToKeepData(){}
+    ${['pad', 'todayStr', 'daysBetween', 'checkRollover', 'updateStreak', 'countsAsSession', 'loadStats', 'loadHistory', 'dayEntry', 'logSession', 'creditSession'].map(source).join('\n')}
+    stats = loadStats();
+    var counted = calls.map(function(c){ return creditSession(c[0], c[1], c[2]); });
+    return { counted: counted, stats: JSON.parse(store.stats || 'null'), history: JSON.parse(store.history || '{}') };
+  `)(FakeDate, store, calls);
+};
+const damaged = credit({ stats: '5' }, [[1500, 'Essay']]);
+assert.deepEqual([damaged.stats.sessions, damaged.stats.focusedSec, damaged.stats.streak], [1, 1500, 1], 'damaged stats start fresh instead of stopping the page');
+const lastWeek = JSON.stringify({ date: '2026-10-19', sessions: 2, focusedSec: 3000, streak: 3, lastActiveDate: '2026-10-19' });
+const yesterday = credit({ stats: lastWeek }, [[1500, 'Draft', '2026-10-20']]);
+assert.deepEqual([yesterday.stats.sessions, yesterday.stats.focusedSec, yesterday.stats.streak, yesterday.stats.lastActiveDate], [2, 3000, 4, '2026-10-20'], "yesterday's session leaves today's totals alone and keeps the streak");
+assert.deepEqual(Object.keys(yesterday.history), ['2026-10-20'], 'logged on the day it ended');
+const thenToday = credit({ stats: lastWeek }, [[1500, 'Draft', '2026-10-20'], [900, 'Gym'], [300, 'Too short']]);
+assert.deepEqual([thenToday.stats.date, thenToday.stats.sessions, thenToday.stats.focusedSec, thenToday.stats.streak], ['2026-10-21', 1, 900, 5], 'then a session today starts the day and adds one to the streak');
+assert.deepEqual(thenToday.counted, [true, true, false], 'a short test session does not count');
+assert.deepEqual(thenToday.history['2026-10-21'].tasks, { Gym: 900 });
+
+// The chalkboard shows times the way the monitor's clock does.
+assert.deepEqual(['23:15', '00:05', '12:00', '09:30'].map(evening.formatClock), ['11:15 PM', '12:05 AM', '12:00 PM', '9:30 AM']);
 
 // The chalkboard's backup reminder.
 assert.ok(!evening.backupDue(null, [], '2026-10-20'), 'a first visit with nothing saved is not nagged');
