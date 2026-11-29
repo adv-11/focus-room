@@ -10,7 +10,7 @@ During a focus session, press D to jot a stray thought into the brain dump witho
 
 When a focus session ends, choose "Task finished" to cross it off the priority list, or "Continue after break" to keep that task ready for another session. The break clock starts after this choice. This pending choice survives reloading the page.
 
-Settings shows the last 7 days: completed sessions, session time, tasks, and sessions stopped early. Every completed session counts, including short ones. Session time measures the timer, not your attention.
+Settings shows the last 7 days: completed sessions, session time, tasks, and sessions stopped early. Every completed session of a minute or more counts; shorter ones are treated as tests. Session time measures the timer, not your attention.
 
 Open it at https://toneyzhen.github.io/focus-room/, or open `index.html` in a browser. There's nothing to install. Your data stays in that browser's local storage.
 

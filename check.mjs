@@ -115,8 +115,8 @@ assert.deepEqual([nextDayStats.date, nextDayStats.sessions, nextDayStats.focused
 assert.equal(afterRollover('2026-10-22T00:01:00', statsOn('2026-10-20', '2026-10-20', 3)).streak, 0, 'a whole missed day ends the streak');
 assert.equal(afterRollover('2026-10-20T23:00:00', statsOn('2026-10-20', '2026-10-20', 3)).sessions, 2, 'the same day changes nothing');
 
-assert.ok(evening.countsAsSession(1), 'a deliberately completed one-second session counts');
-assert.ok(evening.countsAsSession(599), 'short sessions count');
+assert.ok(!evening.countsAsSession(59), 'under a minute is a test or a misclick, so it does not count');
+assert.ok(evening.countsAsSession(60) && evening.countsAsSession(599), 'a minute or more counts');
 assert.ok(!evening.countsAsSession(0) && !evening.countsAsSession(-1) && !evening.countsAsSession(NaN) && !evening.countsAsSession(Infinity), 'invalid durations never count');
 assert.ok(evening.countsAsSession(600));
 
@@ -354,9 +354,9 @@ const lastWeek = JSON.stringify({ date: '2026-10-19', sessions: 2, focusedSec: 3
 const yesterday = credit({ stats: lastWeek }, [[1500, 'Draft', '2026-10-20']]);
 assert.deepEqual([yesterday.stats.sessions, yesterday.stats.focusedSec, yesterday.stats.streak, yesterday.stats.lastActiveDate], [2, 3000, 4, '2026-10-20'], "yesterday's session leaves today's totals alone and keeps the streak");
 assert.deepEqual(Object.keys(yesterday.history), ['2026-10-20'], 'logged on the day it ended');
-const thenToday = credit({ stats: lastWeek }, [[1500, 'Draft', '2026-10-20'], [900, 'Gym'], [300, 'Short task']]);
-assert.deepEqual([thenToday.stats.date, thenToday.stats.sessions, thenToday.stats.focusedSec, thenToday.stats.streak], ['2026-10-21', 2, 1200, 5], 'today starts its own totals, including short sessions');
-assert.deepEqual(thenToday.counted, [true, true, true], 'every completed positive duration counts');
+const thenToday = credit({ stats: lastWeek }, [[1500, 'Draft', '2026-10-20'], [900, 'Gym'], [300, 'Short task'], [30, 'Test']]);
+assert.deepEqual([thenToday.stats.date, thenToday.stats.sessions, thenToday.stats.focusedSec, thenToday.stats.streak], ['2026-10-21', 2, 1200, 5], 'today starts its own totals, including a 5-minute session');
+assert.deepEqual(thenToday.counted, [true, true, true, false], 'a 30-second session does not count');
 assert.deepEqual(thenToday.history['2026-10-21'].tasks, { Gym: 900, 'Short task':300 });
 
 // The chalkboard shows times the way the monitor's clock does.
@@ -371,7 +371,6 @@ assert.ok(evening.backupDue('2026-10-06', [], '2026-10-20'), 'two weeks since th
 
 // The time focused today, in the monitor's taskbar.
 assert.equal(evening.formatFocused(1500), '25m');
-assert.equal(evening.formatFocused(45), '45s', 'short session time is not displayed as zero minutes');
 assert.equal(evening.formatFocused(4500), '1h 15m');
 assert.equal(evening.formatFocused(3600), '1h 00m');
 assert.equal(evening.formatFocused(0), '0m');

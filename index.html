@@ -97,7 +97,6 @@
   }
   @media (max-width:1039px), (max-height:599px){ .deskmat, .keyboard, .mouse{ display:none; } }
 
-  canvas.dust{ position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen; }
 
   .vignette{
     position:absolute; inset:0; pointer-events:none;
@@ -336,9 +335,11 @@
   /* The one being time-boxed right now: underlined in ink, its ▶ filled in. */
   .priority-list li.boxing .priority-text{ font-weight:600; border-bottom-color:#2e2112; }
   .priority-list li.boxing .priority-start{ color:#2e2112; }
-  /* While a focus session runs, everything but the timer and the time-boxed task fades. Hover or keyboard focus brings a part back. */
-  .reminder-bell, .room-settings, .diary, .priorities-title, .priority-list li{ transition:opacity .6s; }
-  body.focusing :is(.reminder-bell, .room-settings, .diary, .priorities-title, .priority-list li:not(.boxing)):not(:hover, :focus-within){ opacity:.25; }
+  /* Focus view: while a focus session runs, the room fades down to the task and the time on the monitor, so nothing on a side
+     screen pulls the eye. Hover or keyboard focus brings a part back; the desk just dims. */
+  .desk, .reminder-bell, .room-settings, .diary, .priorities, .monitor .controls, .monitor .taskbar{ transition:opacity .6s; }
+  body.focusing .desk{ opacity:.15; }
+  body.focusing :is(.reminder-bell, .room-settings, .diary, .priorities, .monitor .controls, .monitor .taskbar):not(:hover, :focus-within){ opacity:.08; }
 
   /* Shorter type on short windows, so the note leaves the monitor more room. */
   @media (max-height:679px){
@@ -698,7 +699,6 @@
     <div class="mouse"></div>
   </div>
 
-  <canvas class="dust" id="dustCanvas"></canvas>
   <div class="vignette"></div>
 </div>
 
@@ -969,8 +969,7 @@
 (function(){
   "use strict";
 
-  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(reduceMotion){ document.documentElement.classList.add('reduced-motion'); }
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ document.documentElement.classList.add('reduced-motion'); }
 
   /* ---------- storage helpers ---------- */
   function loadJSON(key, fallback){
@@ -1217,9 +1216,9 @@
     stats.streak = (daysBetween(stats.lastActiveDate, day) === 1) ? stats.streak+1 : 1;
     stats.lastActiveDate = day;
   }
-  // Every deliberately completed session counts, regardless of length.
+  // A completed session of a minute or more counts. Shorter ones are tests or misclicks, and would let seconds keep a streak going.
   function countsAsSession(seconds){
-    return Number.isFinite(seconds) && seconds > 0;
+    return Number.isFinite(seconds) && seconds >= 60;
   }
   function creditSession(seconds, task, day){ // true if it counted. day: when it ended, if the page was closed then
     if(!countsAsSession(seconds)) return false;
@@ -1396,7 +1395,6 @@
   var sessionDotsEl = document.getElementById('sessionDots');
   var progressTextEl = document.getElementById('progressText');
   function formatFocused(seconds){
-    if(seconds > 0 && seconds < 60) return Math.round(seconds)+'s';
     var mins = Math.round(seconds/60), h = Math.floor(mins/60);
     return h ? h+'h '+pad(mins%60)+'m' : mins+'m';
   }
@@ -1429,55 +1427,6 @@
       saveJSON(STATS_KEY, stats);
     }
   }
-
-  /* ---------- dust canvas ---------- */
-  var dustCanvas = document.getElementById('dustCanvas');
-  var dctx = dustCanvas.getContext('2d');
-  var motes = [];
-  function sizeDust(){
-    dustCanvas.width = window.innerWidth; dustCanvas.height = window.innerHeight;
-  }
-  function seedDust(){
-    motes = [];
-    for(var i=0;i<26;i++){
-      motes.push({
-        x: Math.random()*dustCanvas.width,
-        y: dustCanvas.height*0.55 + Math.random()*dustCanvas.height*0.4,
-        r: 0.6+Math.random()*1.4,
-        vy: -0.08-Math.random()*0.18,
-        vx: (Math.random()-0.5)*0.08,
-        opacity: 0.15+Math.random()*0.3,
-        phase: Math.random()*Math.PI*2
-      });
-    }
-  }
-  function drawDust(t, frames){ // frames: how many 60fps frames have passed, so speed doesn't depend on the screen
-    dctx.clearRect(0,0,dustCanvas.width,dustCanvas.height);
-    dctx.fillStyle = 'rgba(240,169,78,0.9)';
-    for(var i=0;i<motes.length;i++){
-      var p = motes[i];
-      p.y += p.vy*frames; p.x += (p.vx + Math.sin(t*0.001+p.phase)*0.06)*frames;
-      if(p.y < dustCanvas.height*0.35){ p.y = dustCanvas.height*0.6+Math.random()*dustCanvas.height*0.35; p.x = Math.random()*dustCanvas.width; }
-      dctx.globalAlpha = p.opacity;
-      dctx.beginPath(); dctx.arc(p.x,p.y,p.r,0,Math.PI*2); dctx.fill();
-    }
-    dctx.globalAlpha = 1;
-  }
-
-  var lastFrame = 0;
-  function animate(t){
-    requestAnimationFrame(animate);
-    // About 30 frames a second, whatever the screen's rate: the dust drifts too slowly to need more, and each frame costs battery all day.
-    if(t - lastFrame < 30) return;
-    // Moved by elapsed time, so it glides the same at any rate. Capped so nothing leaps after the tab was hidden.
-    drawDust(t, Math.min((t - lastFrame)/1000, 0.1)*60);
-    lastFrame = t;
-  }
-
-  function handleResize(){
-    sizeDust(); seedDust();
-  }
-  window.addEventListener('resize', handleResize);
 
   /* ---------- brain dump diary ---------- */
   // A list of pages, shown two at a time. Before the diary it was one string, which becomes page 1.
@@ -1703,12 +1652,10 @@
   });
 
   /* ---------- init ---------- */
-  sizeDust(); seedDust();
   renderClock();
   render();
   renderProgress();
 
-  if(!reduceMotion){ requestAnimationFrame(animate); }
 
   setInterval(renderClock, 1000);
   setInterval(function(){ checkRollover(); renderProgress(); }, 30000); // a new day empties the tray
@@ -2511,7 +2458,7 @@
     rows.forEach(function (row) { sessions += row.sessions; seconds += row.focusedSec; stopped += row.stopped; });
     document.getElementById('weekTotal').textContent = sessions
       ? sessions + ' session' + (sessions === 1 ? '' : 's') + ' · ' + formatFocused(seconds) + ' session time' + (stopped ? ' · ' + stopped + ' stopped early' : '')
-      : 'No sessions yet. Completed sessions of any length show up here.';
+      : 'No sessions yet. Completed sessions of a minute or more show up here.';
     var weekListEl = document.getElementById('weekList');
     weekListEl.textContent = '';
     rows.forEach(function (row, i) {
