@@ -1206,7 +1206,7 @@
     if(timer.running){ tickHandle = setInterval(tick, 250); tick(); }
     render(); // tick only redraws when the seconds change, and the mode or button may have
     if(takeoverEl){
-      if(timer.review) showSessionNote(true, timer.review.task, true);
+      if(timer.review) showReview();
       else if(hadReview) clearTakeoverNotes();
     }
   }
@@ -1252,15 +1252,23 @@
     var counted = enteringBreak && creditSession(seconds, task, todayStr(new Date(endedAt)));
     var next = enteringBreak ? 'break' : 'focus';
     startFresh(next, settings[next]); // a time box ends back on the default lengths
-    timer.review = enteringBreak ? { task:task, boxRow:boxRow, seconds:seconds, endedAt:endedAt } : null;
+    // countedToday: whether the pop-up may say "That's N today", which is wrong for a short session or one that ended yesterday
+    timer.review = enteringBreak ? { task:task, boxRow:boxRow, seconds:seconds, endedAt:endedAt, countedToday:counted && todayStr(new Date(endedAt)) === todayStr() } : null;
     timer.resumeTask = null;
     if(!enteringBreak && resumeTask) restoreTask(resumeTask);
     if(switchEl && switchEl.open) switchEl.close('cancel');
     saveTimer(); // Save the review before displaying it, so reloads cannot credit it twice.
     if(counted) renderProgress(true);
-    showSessionNote(enteringBreak, task, counted);
+    if(enteringBreak) showReview(); else showSessionNote(false);
     flashRing();
     render(); // The break waits for the session-end decision.
+  }
+  // Ended over an hour ago or on an earlier day: it ended while you were away, and the break is long over.
+  function reviewIsStale(review){
+    return Date.now() - review.endedAt > 3600000 || todayStr(new Date(review.endedAt)) !== todayStr();
+  }
+  function showReview(){
+    showSessionNote(true, timer.review.task, timer.review.countedToday, reviewIsStale(timer.review));
   }
   function restoreTask(task){
     timer.task = task.task;
@@ -1286,7 +1294,7 @@
   // A fresh focus session with no priority to work on asks what it's for first: a session about nothing drifts.
   var intentEl = document.getElementById('intentDialog'), intentInput = document.getElementById('intentInput');
   startBtn.addEventListener('click', function(){
-    if(timer.review){ showSessionNote(true, timer.review.task, true); return; }
+    if(timer.review){ showReview(); return; }
     if(timer.running) return pause();
     preparePriority();
     if(timer.mode === 'focus' && !timer.task && timer.remaining === sessionLength()){
@@ -1304,13 +1312,13 @@
     start();
   });
   resetBtn.addEventListener('click', function(){
-    if(timer.review){ showSessionNote(true, timer.review.task, true); return; }
+    if(timer.review){ showReview(); return; }
     if(timer.running) pause();
     recordEarlyStop();
     reset();
   });
   function recordEarlyStop(){
-    if(timer.mode !== 'focus' || sessionLength() - timer.remaining <= 0) return;
+    if(timer.mode !== 'focus' || !countsAsSession(sessionLength() - timer.remaining)) return; // the same minute that makes a session count
     var history = loadHistory(), day = dayEntry(history, todayStr());
     day.stopped = (day.stopped || 0) + 1;
     saveJSON(HISTORY_KEY, history);
@@ -2087,6 +2095,7 @@
   function acknowledgeReview(finished){
     var review = timer.review;
     if(!review) return;
+    var stale = reviewIsStale(review);
     var saved = loadJSON(TIMER_KEY, null);
     if(saved && (!saved.review || saved.review.endedAt !== review.endedAt)){ applyTimer(saved); return; }
     var p = priorityRows[review.boxRow];
@@ -2099,7 +2108,8 @@
     saveJSON(CAUGHT_KEY, []);
     clearTakeoverNotes();
     syncReviewActions();
-    start(); // Acknowledgement, rather than reading the screen, starts the break clock.
+    if(stale) skipBreak(); // away longer than any break, so straight to a ready session
+    else start(); // Acknowledgement, rather than reading the screen, starts the break clock.
   }
   taskFinishedBtn.addEventListener('click', function(){ acknowledgeReview(true); });
   continueTaskBtn.addEventListener('click', function(){ acknowledgeReview(false); });
@@ -2158,7 +2168,7 @@
     removeNotes('[data-kind="timer"]');
   }
 
-  function showSessionNote(enteringBreak, task, counted) {
+  function showSessionNote(enteringBreak, task, countedToday, stale) {
     removeNotes('[data-kind="session"]');
     offerNext(enteringBreak ? -1 : priorityRows.findIndex(function (p) { return p.text.value.trim() && !p.row.classList.contains('done'); }));
     if (!enteringBreak) {
@@ -2166,8 +2176,8 @@
       showNote('session', 'Break over. Ready for the next session.'); return;
     }
     var text = 'Focus session done' + (task ? ': ' + task : '') + '.';
-    if (counted) text += ' That\'s ' + stats.sessions + ' today (' + formatFocused(stats.focusedSec) + ').'; // a little reward for the one just finished
-    showNote('session', text + ' Your break starts after you choose below.');
+    if (countedToday) text += ' That\'s ' + stats.sessions + ' today (' + formatFocused(stats.focusedSec) + ').'; // a little reward for the one just finished
+    showNote('session', text + (stale ? ' It ended a while ago, so there\'s no break this time.' : ' Your break starts after you choose below.'));
     var caught = loadList(CAUGHT_KEY);
     caught.forEach(function (thought) { showNote('session', 'Caught: ' + thought); });
   }
