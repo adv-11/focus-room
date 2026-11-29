@@ -17,7 +17,7 @@ const source = (name) => {
   assert.ok(found, `function ${name} not found in index.html`);
   return found[0];
 };
-const names = ['pad', 'nowHHMM', 'skipDateFor', 'rawMinutesDiff', 'sortKey', 'nextStartTime', 'isOverdue', 'describeReminder', 'describeCountdown', 'isDue', 'nextNudgeAt', 'parseDuration', 'todayStr', 'daysBetween', 'updateStreak', 'checkRollover', 'countsAsSession', 'formatFocused', 'validTasks', 'fromOldList', 'leftOutOfBackups', 'isBackupKey', 'listItemsOk', 'readBackup'];
+const names = ['pad', 'nowHHMM', 'skipDateFor', 'rawMinutesDiff', 'sortKey', 'nextStartTime', 'isOverdue', 'describeReminder', 'describeCountdown', 'isDue', 'nextNudgeAt', 'parseDuration', 'todayStr', 'daysBetween', 'updateStreak', 'checkRollover', 'countsAsSession', 'formatFocused', 'validTasks', 'fromOldList', 'leftOutOfBackups', 'isBackupKey', 'listItemsOk', 'readBackup', 'dayEntry', 'logSession', 'weekRows'];
 const rulesAt = (when, stats) => {
   class FakeDate extends Date {
     constructor(...args) { args.length ? super(...args) : super(when); }
@@ -150,14 +150,14 @@ assert.equal(prepare(priorities, { priorityCleared: true }).task, null, 'Start f
 const noteBeforeReset = JSON.stringify(priorities);
 const resetResult = new Function('priorityRows', `
   var timer = { mode:'focus', running:true, endAt:123, remaining:540, total:900, task:'Write the draft', boxRow:1 };
-  var settings = { focus:1500, break:300 }, tickHandle = 123, saved;
+  var settings = { focus:1500, break:300 }, tickHandle = 123, saved, held = [];
   var digitsEl = {}, startBtn = {}, skipBtn = { style:{} }, ringProgress = { style:{} }, CIRC = 578;
   var ringNote = { classList:{ toggle:function(){} } };
   var document = { body:{ classList:{ toggle:function(){} } } };
   var MODE_START_LABELS = { focus:'Start focus', break:'Start break' };
   function clearInterval(){} function renderTitle(){} function markBoxedPriority(){}
   function saveTimer(){ saved = JSON.parse(JSON.stringify(timer)); }
-  ${['pad', 'formatMMSS', 'boxMinutes', 'nextPriority', 'sessionLength', 'startFresh', 'preparePriority', 'reset', 'render', 'applyTimer'].map(source).join('\n')}
+  ${['pad', 'formatMMSS', 'boxMinutes', 'nextPriority', 'sessionLength', 'startFresh', 'preparePriority', 'reset', 'render', 'applyTimer', 'isFocusing'].map(source).join('\n')}
   reset();
   var display = [digitsEl.textContent, ringNote.textContent, startBtn.textContent];
   preparePriority();
@@ -173,12 +173,31 @@ const resetResult = new Function('priorityRows', `
 `)(priorities);
 assert.deepEqual([resetResult.saved.running, resetResult.saved.endAt, resetResult.saved.task, resetResult.saved.boxRow], [false, null, null, null], 'Reset stops the timer and clears its task');
 assert.equal(resetResult.saved.remaining, 1500, 'Reset restores the default duration instead of the priority time box');
-assert.deepEqual(resetResult.display, ['25:00', 'Choose a priority to begin', 'Start focus'], 'Reset shows the default duration and an empty monitor');
+assert.deepEqual(resetResult.display, ['25:00', "What's this session for?", 'Start focus'], 'Reset shows the default duration and an empty monitor');
 assert.deepEqual(resetResult.restoredDisplay, resetResult.display, 'the cleared monitor survives reload or tab synchronization');
 assert.equal(resetResult.taskAfterPrepare, null, 'starting or editing after Reset keeps the monitor clear');
 assert.equal(resetResult.legacyPreview, 'Write the draft', 'older saved sessions do not inherit a previous Reset flag');
 assert.equal(resetResult.selectedAgain, 'Write the draft', 'a fresh priority selection works after Reset');
 assert.equal(JSON.stringify(priorities), noteBeforeReset, 'Reset leaves task text, completion and time boxes unchanged');
+
+// The daily log behind the week in Settings.
+const log = {};
+evening.logSession(log, '2026-10-20', 1500, 'Essay');
+evening.logSession(log, '2026-10-20', 900, 'Gym');
+evening.logSession(log, '2026-10-20', 1500, 'Essay');
+evening.logSession(log, '2026-10-18', 600, null);
+assert.deepEqual(log['2026-10-20'], { sessions: 3, focusedSec: 3900, stopped: 0, tasks: { Essay: 3000, Gym: 900 } }, 'sessions, time and each task add up per day');
+assert.deepEqual(log['2026-10-18'].tasks, {}, 'a session with no task still counts, under no task');
+const week = evening.weekRows(log, '2026-10-20');
+assert.deepEqual(week.map((d) => d.date), ['2026-10-20', '2026-10-19', '2026-10-18', '2026-10-17', '2026-10-16', '2026-10-15', '2026-10-14'], 'the last 7 days, newest first');
+assert.deepEqual(week[0].tasks, ['Essay', 'Gym'], 'tasks by time spent');
+assert.deepEqual([week[1].sessions, week[1].tasks], [0, []], 'an empty day');
+assert.equal(week[0].weekday, 2, '20 Oct 2026 is a Tuesday');
+assert.deepEqual(evening.weekRows({}, '2026-11-02').map((d) => d.date).slice(0, 2), ['2026-11-02', '2026-11-01'], 'the day the clocks go back is still one day');
+const history = (value) => ({ lockedInRoomBackup: { 'lockedInRoom.history.v1': JSON.stringify(value) } });
+assert.ok(evening.readBackup(history(log)), 'a real history restores');
+assert.equal(evening.readBackup(history({ '2026-10-20': { sessions: '3', focusedSec: 0, tasks: {} } })), null, 'a day with broken numbers');
+assert.equal(evening.readBackup(history([])), null, 'a history that is a list');
 
 // The time focused today, in the monitor's taskbar.
 assert.equal(evening.formatFocused(1500), '25m');

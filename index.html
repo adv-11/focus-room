@@ -69,19 +69,9 @@
     background-image:repeating-linear-gradient(90deg, rgba(0,0,0,0.25) 0 2px, transparent 2px 90px);
   }
 
-  .lamp{ position:absolute; right:5%; bottom:100%; width:170px; height:230px; transform:scaleX(-1); } /* flipped so the shade leans toward the monitor */
-  .lamp-glow{
-    position:absolute; left:-90px; top:-70px; width:420px; height:420px; border-radius:50%;
-    background:radial-gradient(circle, rgba(240,169,78,0.35) 0%, rgba(240,169,78,0.14) 35%, transparent 70%);
-    filter:blur(2px);
-    animation:flicker 5s ease-in-out infinite;
-  }
-  .reduced-motion .lamp-glow{ animation:none !important; }
-  @keyframes flicker{ 0%,100%{opacity:1;} 50%{opacity:0.88;} 76%{opacity:0.96;} }
-
   /* On the desk in front of the monitor, which is centred. */
   /* A desk mat across most of the desk, under the keyboard, mouse and notebook, printed after Van Gogh's The Starry Night.
-     8 times as wide as it's tall, like its art, unless the desk is shorter. Dimmed a little to sit in the lamplight. */
+     8 times as wide as it's tall, like its art, unless the desk is shorter. Dimmed a little so it stays in the background. */
   .deskmat{
     position:absolute; top:8%; left:2vw; right:2vw; height:min(84%, 12vw);
     border-radius:10px; overflow:hidden; box-shadow:0 6px 14px rgba(0,0,0,0.45); filter:var(--in-shadow) brightness(0.7) saturate(0.65) contrast(0.85);
@@ -160,8 +150,8 @@
     background:rgba(245,234,212,0.04); border-top:1px solid rgba(245,234,212,0.07);
   }
   /* The room on a grid: a side column each side of the monitor, the wall above the desk, and the desk itself (--desk tall, matching the room's desk).
-     Left column: the reminder board on the wall, the diary on the desk. Middle: the priorities note, then the monitor, which takes the space left and stands on the desk.
-     Right column: clear, for the lamp and notifications. Nothing is placed by hand, so nothing can overlap at any size.
+     Left column: the priorities note on the wall, the diary on the desk. Middle: the monitor, as tall as the wall allows, standing on the desk.
+     Right column: Settings, then the reminder board. Nothing is placed by hand, so nothing can overlap at any size.
      Smaller windows keep everything in one scrolling column instead. */
   @media (min-width:1040px) and (min-height:600px){
     /* Each prefixed with .ui so it wins over the single-column rules for these parts further down. */
@@ -170,10 +160,11 @@
       align-items:stretch; column-gap:24px; padding-bottom:0; overflow:hidden;
     }
     .ui .topbar, .ui .hero{ display:contents; }
-    .ui .reminder-bell{ grid-column:1; grid-row:1 / 3; align-self:start; width:auto; max-height:100%; overflow-y:auto; }
-    .ui .priorities{ grid-column:2; grid-row:1; justify-self:center; margin-bottom:12px; } /* no row gap, so the monitor's stand reaches the desk */
-    .ui .room-settings{ grid-column:3; grid-row:1; justify-self:end; align-self:start; }
-    .ui .stage{ grid-column:2; grid-row:2; min-height:0; container-type:size; align-items:flex-end; padding-bottom:var(--stand); }
+    /* Beside the monitor: centred on the wall above the desk, less the monitor's stand. */
+    .ui .priorities{ grid-column:1; grid-row:2; align-self:center; width:auto; margin-bottom:var(--stand); }
+    .ui .room-settings{ grid-column:3; grid-row:1; justify-self:end; align-self:start; margin-bottom:12px; }
+    .ui .reminder-bell{ grid-column:3; grid-row:2; align-self:center; width:auto; max-height:calc(100% - var(--stand)); margin-bottom:var(--stand); overflow-y:auto; }
+    .ui .stage{ grid-column:2; grid-row:1 / 3; min-height:0; container-type:size; align-items:flex-end; padding-bottom:var(--stand); }
     .ui .monitor{ width:min(100cqw, 100cqh*1.6, 720px); } /* as big as the stage allows, keeping 16:10 */
     .ui .diary{ grid-column:1; grid-row:3; align-self:center; justify-self:start; }
     .monitor::after{ /* the neck */
@@ -339,8 +330,8 @@
   .priority-list li.boxing .priority-text{ font-weight:600; border-bottom-color:#2e2112; }
   .priority-list li.boxing .priority-start{ color:#2e2112; }
   /* While a focus session runs, everything but the timer and the time-boxed task fades. Hover or keyboard focus brings a part back. */
-  .reminder-toggle, .room-settings, .diary, .priorities-title, .priority-list li{ transition:opacity .6s; }
-  body.focusing :is(.reminder-toggle, .room-settings, .diary, .priorities-title, .priority-list li:not(.boxing)):not(:hover, :focus-within){ opacity:.25; }
+  .reminder-bell, .room-settings, .diary, .priorities-title, .priority-list li{ transition:opacity .6s; }
+  body.focusing :is(.reminder-bell, .room-settings, .diary, .priorities-title, .priority-list li:not(.boxing)):not(:hover, :focus-within){ opacity:.25; }
 
   /* Shorter type on short windows, so the note leaves the monitor more room. */
   @media (max-height:679px){
@@ -502,6 +493,13 @@
     font-size: 13px;
     margin: 0 0 12px;
   }
+
+  /* The last 7 days in Settings: one line a day, newest first. */
+  .week-list { list-style: none; margin: -4px 0 0; padding: 0; font-size: 13px; }
+  .week-list li { display: flex; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); }
+  .week-day { flex: 0 0 52px; color: var(--ink-soft); }
+  .week-count { flex: none; font-variant-numeric: tabular-nums; }
+  .week-tasks { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
 
   /* The browser centres it and dims the page behind; the look comes from .modal inside. */
   .settings-dialog {
@@ -998,15 +996,6 @@
 
 <div class="room" aria-hidden="true">
   <div class="desk">
-    <div class="lamp">
-      <div class="lamp-glow"></div>
-      <svg viewBox="0 0 170 230" width="170" height="230">
-        <line x1="30" y1="230" x2="30" y2="120" stroke="#2c2119" stroke-width="6"/>
-        <line x1="30" y1="130" x2="95" y2="70" stroke="#2c2119" stroke-width="6"/>
-        <path d="M62 55 L128 55 L112 100 L78 100 Z" fill="#f0a94e" opacity="0.92"/>
-        <ellipse cx="30" cy="230" rx="26" ry="6" fill="#1c140f"/>
-      </svg>
-    </div>
     <div class="deskmat">
       <!-- After Van Gogh's The Starry Night: a swirling sky, stars and a crescent moon, a village along the front and a cypress between the notebook and the keyboard, where it shows. -->
       <svg viewBox="0 0 1200 150" preserveAspectRatio="xMidYMax slice">
@@ -1198,6 +1187,10 @@
             <input type="checkbox" id="repeatInput">
             Repeat daily
           </label>
+          <label class="checkbox" title="Rings even during a focus session. Others wait for the break.">
+            <input type="checkbox" id="urgentInput">
+            Urgent
+          </label>
           <button type="button" class="ghost-btn" id="addCancelBtn">Cancel</button>
           <button type="submit" class="primary-btn">Add reminder</button>
         </div>
@@ -1247,13 +1240,16 @@
       <h2 id="settingsTitle">Settings</h2>
       <button class="modal-close" id="settingsCloseBtn" type="button" aria-label="Close">×</button>
     </div>
+    <h3 class="settings-section">Last 7 days</h3>
+    <p class="panel-hint" id="weekTotal"></p>
+    <ol class="week-list" id="weekList"></ol>
     <h3 class="settings-section">Notifications</h3>
-    <p class="panel-hint">The room is silent. Reminders, the repeating timer and the focus timer each fill the screen until you click them away.</p>
+    <p class="panel-hint">The room is silent. Reminders, the repeating timer and the focus timer each fill the screen until you click them away. During a focus session, reminders and the repeating timer wait until it ends, unless a reminder is marked Urgent.</p>
     <div class="field-row">
       <button class="link-btn" id="testNotesBtn" type="button">Test notifications</button>
     </div>
     <h3 class="settings-section">Back up your room</h3>
-    <p class="panel-hint">Everything here lives only in this browser: reminders, the repeating timer, priorities, the brain dump and your timer settings. Download a copy now and then and keep it somewhere safe.</p>
+    <p class="panel-hint">Everything here lives only in this browser: reminders, the repeating timer, priorities, the brain dump, your focus history and your timer settings. Download a copy now and then and keep it somewhere safe.</p>
     <p class="panel-hint" id="roomBackupLast"></p>
     <div class="backup-row">
       <button type="button" class="ghost-btn" id="roomBackupDownload">Download backup</button>
@@ -1277,6 +1273,13 @@
   <p class="takeover-kind" id="catchKind">Catch a thought</p>
   <form method="dialog">
     <input class="catch-input" id="catchInput" type="text" maxlength="200" autocomplete="off" aria-labelledby="catchKind" placeholder="Type it, press Enter, back to work">
+  </form>
+</dialog>
+
+<dialog class="takeover" id="intentDialog" data-kind="session" aria-labelledby="intentKind">
+  <p class="takeover-kind" id="intentKind">What's this session for?</p>
+  <form method="dialog">
+    <input class="catch-input" id="intentInput" type="text" maxlength="80" autocomplete="off" required aria-labelledby="intentKind" placeholder="One task. Enter starts the timer">
   </form>
 </dialog>
 
@@ -1329,6 +1332,34 @@
   else if(typeof stats.focusedSec !== 'number'){ stats.focusedSec = Math.round((stats.focusedMin||0)*60); delete stats.focusedMin; }
   checkRollover(); // a new day since the page was last open
 
+  /* ---------- history: each day's sessions, time, tasks and early stops, for the week in Settings ---------- */
+  var HISTORY_KEY = 'lockedInRoom.history.v1'; // never pruned: about 100 bytes a day
+  function loadHistory(){
+    var h = loadJSON(HISTORY_KEY, {});
+    return h && typeof h === 'object' && !Array.isArray(h) ? h : {};
+  }
+  function dayEntry(history, day){
+    return history[day] || (history[day] = { sessions:0, focusedSec:0, stopped:0, tasks:{} });
+  }
+  function logSession(history, day, seconds, task){
+    var d = dayEntry(history, day);
+    d.sessions += 1;
+    d.focusedSec += seconds;
+    if(task) d.tasks[task] = (d.tasks[task] || 0) + seconds;
+    return history;
+  }
+  function weekRows(history, today){ // the last 7 days, newest first, each day's tasks by time spent
+    var rows = [];
+    for(var i = 0; i < 7; i++){
+      var d = new Date(today+'T12:00:00'); // noon, so a clock change can't move it to another day
+      d.setDate(d.getDate()-i);
+      var key = todayStr(d), e = history[key] || { sessions:0, focusedSec:0, tasks:{} };
+      rows.push({ date:key, weekday:d.getDay(), sessions:e.sessions, focusedSec:e.focusedSec, stopped:e.stopped || 0,
+        tasks:Object.keys(e.tasks || {}).sort(function(a, b){ return e.tasks[b] - e.tasks[a]; }) });
+    }
+    return rows;
+  }
+
   /* ---------- DOM refs ---------- */
   var digitsEl = document.getElementById('digits');
   var digitsEdit = document.getElementById('digitsEdit');
@@ -1354,6 +1385,12 @@
     boxRow: null, // and which of the three it is
     priorityCleared: false // Reset leaves the monitor clear until a priority is explicitly chosen.
   };
+  // Reminders and the repeating timer that rang during focus, shown once it ends or stops. Urgent reminders don't wait.
+  // shortcut: kept in this tab only, so closing it mid-session drops the pop-up (the chalkboard still lists the reminder).
+  var held = [];
+  function isFocusing(){
+    return timer.running && timer.mode === 'focus';
+  }
 
   function sessionLength(){ return timer.total || settings[timer.mode]; } // timers saved before time boxes have no total
   function startFresh(mode, seconds){ // a new session or break, not yet running
@@ -1379,12 +1416,13 @@
     startBtn.textContent = timer.running ? 'Pause' : (timer.remaining === sessionLength() ? (timer.mode === 'focus' && (timer.task || next) ? 'Start priority' : MODE_START_LABELS[timer.mode]) : 'Resume');
     skipBtn.style.visibility = (timer.mode !== 'focus') ? 'visible' : 'hidden'; // keeps its space, so the ring doesn't jump when a break starts
     // Preview the first unfinished priority before starting; keep the chosen task while paused.
-    var note = timer.mode !== 'focus' ? 'Get up and move' : (timer.task || (next && next.text.value.trim()) || 'Choose a priority to begin');
+    var note = timer.mode !== 'focus' ? 'Get up and move' : (timer.task || (next && next.text.value.trim()) || "What's this session for?");
     ringNote.textContent = note;
     ringNote.title = note;
     ringNote.classList.toggle('is-prompt', timer.mode === 'focus' && !timer.task && !next);
     markBoxedPriority();
-    document.body.classList.toggle('focusing', timer.running && timer.mode === 'focus');
+    document.body.classList.toggle('focusing', isFocusing());
+    if(held.length && !isFocusing()){ held.forEach(function(n){ showNote(n.kind, n.text, n.id); }); held = []; }
     renderTitle();
   }
   function renderTitle(){
@@ -1467,7 +1505,7 @@
   function countsAsSession(seconds){
     return seconds >= 600;
   }
-  function creditSession(seconds){ // true if it counted
+  function creditSession(seconds, task){ // true if it counted
     if(!countsAsSession(seconds)) return false;
     stats = loadJSON(STATS_KEY, stats); // another tab may have added to it
     checkRollover();
@@ -1475,6 +1513,7 @@
     stats.focusedSec += seconds;
     updateStreak();
     saveJSON(STATS_KEY, stats);
+    saveJSON(HISTORY_KEY, logSession(loadHistory(), todayStr(), seconds, task));
     return true;
   }
   function completeSession(){
@@ -1482,7 +1521,7 @@
     if(saved && saved.endAt !== timer.endAt){ applyTimer(saved); return; } // another tab already finished this one
     var enteringBreak = timer.mode === 'focus';
     var task = timer.task;
-    var counted = enteringBreak && creditSession(sessionLength());
+    var counted = enteringBreak && creditSession(sessionLength(), task);
     var next = enteringBreak ? 'break' : 'focus';
     startFresh(next, settings[next]); // a time box ends back on the default lengths
     if(counted) renderProgress(true);
@@ -1502,8 +1541,33 @@
     setTimeout(function(){ ringProgress.style.filter = 'drop-shadow(0 0 10px rgba(240,169,78,0.55))'; }, 900);
   }
 
-  startBtn.addEventListener('click', function(){ timer.running ? pause() : start(); });
-  resetBtn.addEventListener('click', reset);
+  // A fresh focus session with no priority to work on asks what it's for first: a session about nothing drifts.
+  var intentEl = document.getElementById('intentDialog'), intentInput = document.getElementById('intentInput');
+  startBtn.addEventListener('click', function(){
+    if(timer.running) return pause();
+    preparePriority();
+    if(timer.mode === 'focus' && !timer.task && timer.remaining === sessionLength()){
+      intentInput.value = '';
+      intentEl.showModal();
+      return;
+    }
+    start();
+  });
+  intentEl.addEventListener('submit', function(e){ // Esc closes it without starting
+    var task = intentInput.value.trim();
+    if(!task){ e.preventDefault(); return; } // spaces alone get past `required`
+    timer.task = task;
+    timer.boxRow = null;
+    start();
+  });
+  resetBtn.addEventListener('click', function(){
+    if(timer.mode === 'focus' && timer.remaining < sessionLength()){ // a focus session given up part-way
+      var history = loadHistory(), day = dayEntry(history, todayStr());
+      day.stopped = (day.stopped || 0) + 1;
+      saveJSON(HISTORY_KEY, history);
+    }
+    reset();
+  });
   skipBtn.addEventListener('click', skipBreak);
 
   /* ---------- inline timer-length editing (click the digits) ---------- */
@@ -1852,7 +1916,7 @@
   if(savedTimer && MODE_LABELS[savedTimer.mode] && typeof savedTimer.remaining === 'number'){
     if(savedTimer.running && savedTimer.endAt <= Date.now()){
       // shortcut: a session that ended on an earlier day isn't credited, since stats only hold today; store history if that matters.
-      if(savedTimer.mode === 'focus' && todayStr(new Date(savedTimer.endAt)) === todayStr()) creditSession(savedTimer.total || settings.focus);
+      if(savedTimer.mode === 'focus' && todayStr(new Date(savedTimer.endAt)) === todayStr()) creditSession(savedTimer.total || settings.focus, savedTimer.task);
       saveTimer();
     } else {
       applyTimer(savedTimer);
@@ -1888,6 +1952,7 @@
   var form = document.getElementById('addForm');
   var labelInput = document.getElementById('labelInput');
   var repeatInput = document.getElementById('repeatInput');
+  var urgentInput = document.getElementById('urgentInput');
 
   var reminders = loadReminders();
   var pendingDeleteId = null;
@@ -1956,10 +2021,7 @@
       var raw = localStorage.getItem(STORAGE_KEY);
       if (raw) return JSON.parse(raw);
     } catch (e) {}
-    return [
-      { id: 'ex1', time: '12:00', label: 'Stand up and stretch (example — edit or delete)', repeat: true, lastFiredKey: null, completed: false, completedDateKey: null },
-      { id: 'ex2', time: '15:30', label: 'Submit timesheet (example — edit or delete)', repeat: false, lastFiredKey: null, completed: false, completedDateKey: null }
-    ];
+    return []; // a first visit starts clean: examples set earlier in the day showed up as overdue
   }
 
   function saveReminders() { saveJSON(STORAGE_KEY, reminders); }
@@ -2231,6 +2293,7 @@
       daily.className = 'daily-toggle';
       var dailyBox = document.createElement('input');
       dailyBox.type = 'checkbox';
+      dailyBox.className = 'daily-box'; // a class, so the rebuilt row can put keyboard focus back on it
       dailyBox.checked = !!r.repeat;
       dailyBox.setAttribute('aria-label', 'Repeat ' + r.label + ' daily');
       dailyBox.addEventListener('change', function () {
@@ -2241,6 +2304,21 @@
       });
       daily.appendChild(dailyBox);
       daily.appendChild(document.createTextNode('Daily'));
+      // Urgent rings even during a focus session; the rest wait for the break.
+      var urgent = document.createElement('label');
+      urgent.className = 'daily-toggle';
+      urgent.title = 'Rings even during a focus session. Others wait for the break.';
+      var urgentBox = document.createElement('input');
+      urgentBox.type = 'checkbox';
+      urgentBox.className = 'urgent-box';
+      urgentBox.checked = !!r.urgent;
+      urgentBox.setAttribute('aria-label', 'Let ' + r.label + ' interrupt a focus session');
+      urgentBox.addEventListener('change', function () {
+        r.urgent = urgentBox.checked;
+        saveReminders();
+      });
+      urgent.appendChild(urgentBox);
+      urgent.appendChild(document.createTextNode('Urgent'));
       main.appendChild(label);
 
       var pill = document.createElement('div');
@@ -2310,6 +2388,7 @@
 
       li.appendChild(timePicker.el);
       li.appendChild(daily);
+      li.appendChild(urgent);
       li.appendChild(main);
       li.appendChild(pill);
       li.appendChild(actions);
@@ -2393,7 +2472,13 @@
   }
 
   function removeReminderNote(id) {
+    held = held.filter(function (n) { return n.id !== id; });
     document.querySelectorAll('#pendingNotes .note').forEach(function (note) { if (note.dataset.id === id) note.remove(); });
+  }
+
+  function removeTimerNotes() {
+    held = held.filter(function (n) { return n.kind !== 'timer'; });
+    removeNotes('[data-kind="timer"]');
   }
 
   function showSessionNote(enteringBreak, task, counted) {
@@ -2464,7 +2549,7 @@
 
   function stopNudge() {
     nudge.on = false;
-    removeNotes('[data-kind="timer"]');
+    removeTimerNotes();
     saveNudge();
     renderNudge();
   }
@@ -2500,13 +2585,15 @@
       r.lastFiredKey = fireKey;
       r.firedDate = tKey;
       changed = true;
-      showNote('reminder', r.label, r.id);
+      if (r.urgent || !isFocusing()) showNote('reminder', r.label, r.id);
+      else held.push({ kind: 'reminder', text: r.label, id: r.id });
     });
 
     if (nudge.on && Date.now() >= nudge.nextAt) {
       if (!firstCheck) {
-        removeNotes('[data-kind="timer"]'); // the new ring replaces the last one, so they don't pile up
-        showNote('timer', nudge.label);
+        removeTimerNotes(); // the new ring replaces the last one, so they don't pile up
+        if (isFocusing()) held.push({ kind: 'timer', text: nudge.label });
+        else showNote('timer', nudge.label);
       }
       nudge.nextAt = nextNudgeAt(nudge.nextAt, nudge.minutes * 60000, Date.now());
       saveNudge();
@@ -2687,7 +2774,34 @@
   var settingsCloseBtn = document.getElementById('settingsCloseBtn');
 
   // A native dialog keeps keyboard focus inside it and closes on Esc by itself.
+  function renderWeek() {
+    var rows = weekRows(loadHistory(), todayStr());
+    var sessions = 0, seconds = 0, stopped = 0;
+    rows.forEach(function (row) { sessions += row.sessions; seconds += row.focusedSec; stopped += row.stopped; });
+    document.getElementById('weekTotal').textContent = sessions
+      ? sessions + ' session' + (sessions === 1 ? '' : 's') + ' · ' + formatFocused(seconds) + ' focused' + (stopped ? ' · ' + stopped + ' stopped early' : '')
+      : 'No sessions yet. Focus sessions of 10 minutes or more show up here.';
+    var weekListEl = document.getElementById('weekList');
+    weekListEl.textContent = '';
+    rows.forEach(function (row, i) {
+      var li = document.createElement('li');
+      [
+        ['week-day', i === 0 ? 'Today' : WEEKDAYS[row.weekday].slice(0, 3) + ' ' + parseInt(row.date.slice(8), 10)],
+        ['week-count', row.sessions ? row.sessions + ' · ' + formatFocused(row.focusedSec) : '—'],
+        ['week-tasks', row.tasks.join(', ') + (row.stopped ? (row.tasks.length ? ' · ' : '') + row.stopped + ' stopped early' : '')]
+      ].forEach(function (part) {
+        var span = document.createElement('span');
+        span.className = part[0];
+        span.textContent = part[1];
+        li.appendChild(span);
+      });
+      li.title = row.tasks.join(', ');
+      weekListEl.appendChild(li);
+    });
+  }
+
   settingsBtn.addEventListener('click', function () {
+    renderWeek();
     settingsDialog.showModal();
     settingsCloseBtn.focus();
   });
@@ -2750,6 +2864,7 @@
       skipDate: skipDateFor(time),
       label: label,
       repeat: repeatInput.checked,
+      urgent: urgentInput.checked,
       lastFiredKey: null,
       completed: false,
       completedDateKey: null
@@ -2812,6 +2927,12 @@
     }
     if (key === 'lockedInRoom.priorities.v1' || key === 'lockedInRoom.todos.v1') {
       return Array.isArray(value) && value.every(function (t) { return t && typeof t.text === 'string'; });
+    }
+    if (key === 'lockedInRoom.history.v1') {
+      return !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(function (day) {
+        var d = value[day];
+        return d && typeof d.sessions === 'number' && typeof d.focusedSec === 'number' && !!d.tasks && typeof d.tasks === 'object';
+      });
     }
     return true;
   }
