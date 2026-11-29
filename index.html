@@ -1351,7 +1351,8 @@
     remaining: settings.focus,
     total: settings.focus, // this session's length: the default, or a time box's
     task: null, // the priority being time-boxed, if any
-    boxRow: null // and which of the three it is
+    boxRow: null, // and which of the three it is
+    priorityCleared: false // Reset leaves the monitor clear until a priority is explicitly chosen.
   };
 
   function sessionLength(){ return timer.total || settings[timer.mode]; } // timers saved before time boxes have no total
@@ -1362,6 +1363,7 @@
     timer.mode = mode;
     timer.total = timer.remaining = seconds;
     timer.task = timer.boxRow = null;
+    timer.priorityCleared = false;
   }
   function formatMMSS(totalSec){
     var m = Math.floor(totalSec/60), s = totalSec%60;
@@ -1369,12 +1371,12 @@
   }
 
   function render(){
-    var next = nextPriority();
+    var next = timer.priorityCleared ? null : nextPriority();
     var preview = timer.mode === 'focus' && !timer.task && timer.remaining === sessionLength() && next;
     digitsEl.textContent = formatMMSS(preview && boxMinutes(next) ? boxMinutes(next)*60 : timer.remaining);
     var frac = 1 - (timer.remaining / sessionLength());
     ringProgress.style.strokeDashoffset = (CIRC * (1-frac)).toFixed(2);
-    startBtn.textContent = timer.running ? 'Pause' : (timer.remaining === sessionLength() ? (timer.mode === 'focus' && nextPriority() ? 'Start priority' : MODE_START_LABELS[timer.mode]) : 'Resume');
+    startBtn.textContent = timer.running ? 'Pause' : (timer.remaining === sessionLength() ? (timer.mode === 'focus' && (timer.task || next) ? 'Start priority' : MODE_START_LABELS[timer.mode]) : 'Resume');
     skipBtn.style.visibility = (timer.mode !== 'focus') ? 'visible' : 'hidden'; // keeps its space, so the ring doesn't jump when a break starts
     // Preview the first unfinished priority before starting; keep the chosen task while paused.
     var note = timer.mode !== 'focus' ? 'Get up and move' : (timer.task || (next && next.text.value.trim()) || 'Choose a priority to begin');
@@ -1413,7 +1415,7 @@
   }
 
   function preparePriority(){
-    if(timer.mode === 'focus' && !timer.task && timer.remaining === sessionLength()){
+    if(timer.mode === 'focus' && !timer.priorityCleared && !timer.task && timer.remaining === sessionLength()){
       var next = nextPriority();
       if(next){
         var mins = boxMinutes(next);
@@ -1442,6 +1444,7 @@
   }
   function reset(){ // back to the default length, even after a time box
     startFresh(timer.mode, settings[timer.mode]);
+    timer.priorityCleared = true;
     saveTimer();
     render();
   }
@@ -1449,7 +1452,7 @@
   // Take on a saved state: after a refresh, or when another tab changes the timer.
   function applyTimer(saved){
     clearInterval(tickHandle);
-    Object.assign(timer, saved);
+    Object.assign(timer, { priorityCleared:false }, saved);
     if(timer.running){ tickHandle = setInterval(tick, 250); tick(); }
     render(); // tick only redraws when the seconds change, and the mode or button may have
   }

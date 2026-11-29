@@ -144,6 +144,41 @@ assert.equal(prepare(undefined).task, null, 'initial rendering before priorities
 assert.equal(prepare(priorities, { task: 'Existing task' }).task, 'Existing task', 'keep an explicitly chosen task');
 assert.equal(prepare(priorities, { remaining: 720 }).remaining, 720, 'resuming a paused session keeps its remaining time');
 assert.equal(prepare(priorities, { mode: 'break' }).task, null, 'automatic breaks never select a task');
+assert.equal(prepare(priorities, { priorityCleared: true }).task, null, 'Start focus after Reset does not silently reselect a priority');
+
+// Reset must clear both the saved selection and its rendered preview, leaving the note intact.
+const noteBeforeReset = JSON.stringify(priorities);
+const resetResult = new Function('priorityRows', `
+  var timer = { mode:'focus', running:true, endAt:123, remaining:540, total:900, task:'Write the draft', boxRow:1 };
+  var settings = { focus:1500, break:300 }, tickHandle = 123, saved;
+  var digitsEl = {}, startBtn = {}, skipBtn = { style:{} }, ringProgress = { style:{} }, CIRC = 578;
+  var ringNote = { classList:{ toggle:function(){} } };
+  var document = { body:{ classList:{ toggle:function(){} } } };
+  var MODE_START_LABELS = { focus:'Start focus', break:'Start break' };
+  function clearInterval(){} function renderTitle(){} function markBoxedPriority(){}
+  function saveTimer(){ saved = JSON.parse(JSON.stringify(timer)); }
+  ${['pad', 'formatMMSS', 'boxMinutes', 'nextPriority', 'sessionLength', 'startFresh', 'preparePriority', 'reset', 'render', 'applyTimer'].map(source).join('\n')}
+  reset();
+  var display = [digitsEl.textContent, ringNote.textContent, startBtn.textContent];
+  preparePriority();
+  var taskAfterPrepare = timer.task;
+  timer.priorityCleared = false;
+  applyTimer(saved);
+  var restoredDisplay = [digitsEl.textContent, ringNote.textContent, startBtn.textContent];
+  applyTimer({mode:'focus', running:false, task:null, boxRow:null, total:1500, remaining:1500});
+  var legacyPreview = ringNote.textContent;
+  startFresh('focus', 900);
+  preparePriority();
+  return { saved, display, taskAfterPrepare, restoredDisplay, legacyPreview, selectedAgain:timer.task };
+`)(priorities);
+assert.deepEqual([resetResult.saved.running, resetResult.saved.endAt, resetResult.saved.task, resetResult.saved.boxRow], [false, null, null, null], 'Reset stops the timer and clears its task');
+assert.equal(resetResult.saved.remaining, 1500, 'Reset restores the default duration instead of the priority time box');
+assert.deepEqual(resetResult.display, ['25:00', 'Choose a priority to begin', 'Start focus'], 'Reset shows the default duration and an empty monitor');
+assert.deepEqual(resetResult.restoredDisplay, resetResult.display, 'the cleared monitor survives reload or tab synchronization');
+assert.equal(resetResult.taskAfterPrepare, null, 'starting or editing after Reset keeps the monitor clear');
+assert.equal(resetResult.legacyPreview, 'Write the draft', 'older saved sessions do not inherit a previous Reset flag');
+assert.equal(resetResult.selectedAgain, 'Write the draft', 'a fresh priority selection works after Reset');
+assert.equal(JSON.stringify(priorities), noteBeforeReset, 'Reset leaves task text, completion and time boxes unchanged');
 
 // The time focused today, in the monitor's taskbar.
 assert.equal(evening.formatFocused(1500), '25m');
