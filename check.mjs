@@ -157,7 +157,7 @@ const resetResult = new Function('priorityRows', `
   var MODE_START_LABELS = { focus:'Start focus', break:'Start break' };
   function clearInterval(){} function renderTitle(){} function markBoxedPriority(){}
   function saveTimer(){ saved = JSON.parse(JSON.stringify(timer)); }
-  ${['pad', 'formatMMSS', 'boxMinutes', 'nextPriority', 'sessionLength', 'startFresh', 'preparePriority', 'reset', 'render', 'applyTimer', 'isFocusing'].map(source).join('\n')}
+  ${['pad', 'formatMMSS', 'boxMinutes', 'nextPriority', 'sessionLength', 'startFresh', 'preparePriority', 'reset', 'render', 'applyTimer', 'isFocusing', 'releaseHeld'].map(source).join('\n')}
   reset();
   var display = [digitsEl.textContent, ringNote.textContent, startBtn.textContent];
   preparePriority();
@@ -198,6 +198,31 @@ const history = (value) => ({ lockedInRoomBackup: { 'lockedInRoom.history.v1': J
 assert.ok(evening.readBackup(history(log)), 'a real history restores');
 assert.equal(evening.readBackup(history({ '2026-10-20': { sessions: '3', focusedSec: 0, tasks: {} } })), null, 'a day with broken numbers');
 assert.equal(evening.readBackup(history([])), null, 'a history that is a list');
+
+// During focus, reminders and the repeating timer wait for it to end; urgent reminders don't.
+const rings = new Function(`
+  var timer = { running:true, mode:'focus' }, held = [], shown = [];
+  function showNote(kind, text, id){ shown.push(text); }
+  ${['isFocusing', 'ring', 'releaseHeld'].map(source).join('\n')}
+  ring('reminder', 'Stretch', 'r1');
+  ring('timer', 'Drink water');
+  ring('reminder', 'Leave for the airport', 'r2', true);
+  var during = shown.slice();
+  releaseHeld();
+  var stillFocusing = shown.slice();
+  timer.running = false; // paused, reset or on to the break
+  releaseHeld();
+  var after = shown.slice();
+  releaseHeld();
+  timer.mode = 'break'; timer.running = true;
+  ring('reminder', 'Call back', 'r3');
+  return { during, stillFocusing, after, again:shown.length, onBreak:shown[shown.length-1] };
+`)();
+assert.deepEqual(rings.during, ['Leave for the airport'], 'only the urgent one interrupts focus');
+assert.deepEqual(rings.stillFocusing, rings.during, 'nothing comes out while focus goes on');
+assert.deepEqual(rings.after, ['Leave for the airport', 'Stretch', 'Drink water'], 'the rest ring once focus stops');
+assert.equal(rings.again, 4, 'each held one rings once, then a break rings at once');
+assert.equal(rings.onBreak, 'Call back');
 
 // The chalkboard's backup reminder.
 assert.ok(!evening.backupDue(null, [], '2026-10-20'), 'a first visit with nothing saved is not nagged');

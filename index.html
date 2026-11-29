@@ -27,6 +27,8 @@
     --stand:3.2vh;
     --kb:min(30vw,340px);
     --pad:min(12vw,140px);
+    --col-gap:24px; /* between the side columns and the monitor */
+    --monitor-max:720px; /* the monitor's widest */
   }
 
   *{box-sizing:border-box;}
@@ -157,12 +159,12 @@
     /* Each prefixed with .ui so it wins over the single-column rules for these parts further down. */
     .ui{
       display:grid; grid-template-columns:var(--side) minmax(0,1fr) var(--side); grid-template-rows:40px minmax(0,1fr) var(--desk);
-      align-items:stretch; column-gap:24px; padding-bottom:0; overflow:hidden;
+      align-items:stretch; column-gap:var(--col-gap); padding-bottom:0; overflow:hidden;
       /* Where the monitor's top edge is, from the top of row 2, worked out with the same sums that size the stage and the monitor:
-         the stage is the wall less the padding and the stand, the monitor as big as it fits at 16:10 and no wider than 720px. */
+         the stage is the wall less the padding and the stand, the monitor as big as it fits at 16:10. Row 1 is 40px. */
       --stage-h:calc(100vh - clamp(16px,3vh,36px) - var(--desk) - var(--stand));
-      --stage-w:calc(100vw - 2*clamp(16px,3vw,40px) - 2*var(--side) - 48px);
-      --monitor-top:max(0px, var(--stage-h) - min(var(--stage-w)/1.6, var(--stage-h), 450px) - 40px);
+      --stage-w:calc(100vw - 2*clamp(16px,3vw,40px) - 2*var(--side) - 2*var(--col-gap));
+      --monitor-top:max(0px, var(--stage-h) - min(var(--stage-w)/1.6, var(--stage-h), var(--monitor-max)/1.6) - 40px);
     }
     .ui .topbar, .ui .hero{ display:contents; }
     /* Beside the monitor, level with its top edge. */
@@ -170,7 +172,7 @@
     .ui .room-settings{ grid-column:3; grid-row:1; justify-self:end; align-self:start; }
     .ui .reminder-bell{ grid-column:3; grid-row:2; align-self:start; width:auto; margin-top:var(--monitor-top); max-height:calc(100% - var(--monitor-top) - var(--stand)); overflow-y:auto; }
     .ui .stage{ grid-column:2; grid-row:1 / 3; min-height:0; container-type:size; align-items:flex-end; padding-bottom:var(--stand); }
-    .ui .monitor{ width:min(100cqw, 100cqh*1.6, 720px); } /* as big as the stage allows, keeping 16:10 */
+    .ui .monitor{ width:min(100cqw, 100cqh*1.6, var(--monitor-max)); } /* as big as the stage allows, keeping 16:10 */
     .ui .diary{ grid-column:1; grid-row:3; align-self:center; justify-self:start; }
     .monitor::after{ /* the neck */
       content:''; position:absolute; left:50%; top:calc(100% + 10px); width:60px; height:var(--stand); transform:translateX(-50%);
@@ -1356,7 +1358,7 @@
 
   /* ---------- stats: today's sessions and focused time, and the streak, shown in the monitor's taskbar ---------- */
   var stats = loadJSON(STATS_KEY, null);
-  if(!stats){ stats = { date: todayStr(), focusedSec:0, sessions:0, streak:0, lastActiveDate:null }; }
+  if(!stats || typeof stats !== 'object'){ stats = { date: todayStr(), focusedSec:0, sessions:0, streak:0, lastActiveDate:null }; } // anything else would stop the page loading
   else if(typeof stats.focusedSec !== 'number'){ stats.focusedSec = Math.round((stats.focusedMin||0)*60); delete stats.focusedMin; }
   checkRollover(); // a new day since the page was last open
 
@@ -1419,6 +1421,15 @@
   function isFocusing(){
     return timer.running && timer.mode === 'focus';
   }
+  function ring(kind, text, id, urgent){ // now, or once focus ends
+    if(urgent || !isFocusing()) showNote(kind, text, id);
+    else held.push({ kind:kind, text:text, id:id });
+  }
+  function releaseHeld(){ // called on every redraw: once focus has ended or stopped, what waited rings
+    if(isFocusing()) return;
+    held.forEach(function(n){ showNote(n.kind, n.text, n.id); });
+    held = [];
+  }
 
   function sessionLength(){ return timer.total || settings[timer.mode]; } // timers saved before time boxes have no total
   function startFresh(mode, seconds){ // a new session or break, not yet running
@@ -1450,7 +1461,7 @@
     ringNote.classList.toggle('is-prompt', timer.mode === 'focus' && !timer.task && !next);
     markBoxedPriority();
     document.body.classList.toggle('focusing', isFocusing());
-    if(held.length && !isFocusing()){ held.forEach(function(n){ showNote(n.kind, n.text, n.id); }); held = []; }
+    releaseHeld();
     renderTitle();
   }
   function renderTitle(){
@@ -1597,7 +1608,7 @@
     start();
   });
   resetBtn.addEventListener('click', function(){
-    if(timer.mode === 'focus' && timer.remaining < sessionLength()){ // a focus session given up part-way
+    if(timer.mode === 'focus' && sessionLength() - timer.remaining >= 60){ // a focus session given up part-way, not a misclick
       var history = loadHistory(), day = dayEntry(history, todayStr());
       day.stopped = (day.stopped || 0) + 1;
       saveJSON(HISTORY_KEY, history);
@@ -1723,12 +1734,11 @@
   function sizeDust(){
     dustCanvas.width = window.innerWidth; dustCanvas.height = window.innerHeight;
   }
-  function nearLamp(){ return dustCanvas.width*(0.6 + Math.random()*0.4); } // the lamp is on the right
   function seedDust(){
     motes = [];
     for(var i=0;i<26;i++){
       motes.push({
-        x: nearLamp(),
+        x: Math.random()*dustCanvas.width,
         y: dustCanvas.height*0.55 + Math.random()*dustCanvas.height*0.4,
         r: 0.6+Math.random()*1.4,
         vy: -0.08-Math.random()*0.18,
@@ -1744,7 +1754,7 @@
     for(var i=0;i<motes.length;i++){
       var p = motes[i];
       p.y += p.vy*frames; p.x += (p.vx + Math.sin(t*0.001+p.phase)*0.06)*frames;
-      if(p.y < dustCanvas.height*0.35){ p.y = dustCanvas.height*0.6+Math.random()*dustCanvas.height*0.35; p.x = nearLamp(); }
+      if(p.y < dustCanvas.height*0.35){ p.y = dustCanvas.height*0.6+Math.random()*dustCanvas.height*0.35; p.x = Math.random()*dustCanvas.width; }
       dctx.globalAlpha = p.opacity;
       dctx.beginPath(); dctx.arc(p.x,p.y,p.r,0,Math.PI*2); dctx.fill();
     }
@@ -2621,15 +2631,13 @@
       r.lastFiredKey = fireKey;
       r.firedDate = tKey;
       changed = true;
-      if (r.urgent || !isFocusing()) showNote('reminder', r.label, r.id);
-      else held.push({ kind: 'reminder', text: r.label, id: r.id });
+      ring('reminder', r.label, r.id, r.urgent);
     });
 
     if (nudge.on && Date.now() >= nudge.nextAt) {
       if (!firstCheck) {
         removeTimerNotes(); // the new ring replaces the last one, so they don't pile up
-        if (isFocusing()) held.push({ kind: 'timer', text: nudge.label });
-        else showNote('timer', nudge.label);
+        ring('timer', nudge.label);
       }
       nudge.nextAt = nextNudgeAt(nudge.nextAt, nudge.minutes * 60000, Date.now());
       saveNudge();
@@ -2838,6 +2846,8 @@
 
   settingsBtn.addEventListener('click', function () {
     renderWeek();
+    setStatus(roomBackupStatus, '');
+    showLastBackup();
     settingsDialog.showModal();
     settingsCloseBtn.focus();
   });
@@ -3002,6 +3012,7 @@
     try {
       // Write first, and only then drop what the backup doesn't have, so a failed write never leaves you with neither copy.
       Object.keys(backup).forEach(function (key) { localStorage.setItem(key, backup[key]); });
+      localStorage.setItem(LAST_BACKUP_KEY, todayStr()); // what's here now is in that file, so the chalkboard needn't ask for a backup
       Object.keys(localStorage).filter(function (key) { return isBackupKey(key) && !(key in backup); })
         .forEach(function (key) { localStorage.removeItem(key); });
     } catch (e) {
@@ -3031,10 +3042,6 @@
   }
   showLastBackup();
   backupNudgeEl.addEventListener('click', function () { settingsBtn.click(); });
-  settingsBtn.addEventListener('click', function () {
-    setStatus(roomBackupStatus, '');
-    showLastBackup();
-  });
   document.getElementById('roomBackupDownload').addEventListener('click', function () {
     askToKeepData();
     downloadJson(fullBackupText(), 'focus-room-backup-' + todayStr() + '.json', roomBackupStatus);
