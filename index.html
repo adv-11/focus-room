@@ -420,327 +420,107 @@
     --brass:#E0A24C; --brass-ink:#F0C285; --teal:#5FAF8E; --teal-bg:#1C2E22; --amber:#F0A94E; --amber-bg:#3A2E1A;
     --red:#E0836A; --red-bg:#3A2620; --focus:#85A9D6;
     color:var(--ink); line-height:1.5;
-
-  .summary-bar {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
-    flex-wrap: wrap;
+  .summary-bar{ display:flex; align-items:center; justify-content:flex-end; gap:6px; flex-wrap:wrap; }
+  .summary-bar[hidden]{ display:none; }
+  .summary-stat{
+    display:flex; align-items:center; gap:4px; font-size:11px; font-weight:600; color:var(--ink-soft); background:var(--paper);
+    border:1px solid var(--line); border-radius:999px; padding:3px 10px;
   }
-
-  .summary-bar[hidden] { display: none; }
-
-  .summary-stat {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--ink-soft);
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 3px 10px;
+  .summary-stat .summary-num{ font-family:'IBM Plex Mono', monospace; font-weight:700; color:var(--ink); }
+  .summary-stat.overdue{ background:var(--red-bg); border-color:transparent; color:var(--red); }
+  .summary-stat.overdue .summary-num{ color:var(--red); }
+  .summary-stat.done{ background:var(--teal-bg); border-color:transparent; color:var(--teal); }
+  .summary-stat.done .summary-num{ color:var(--teal); }
+  .link-btn{
+    background:none; border:none; color:var(--focus); font:inherit; font-size:13px; cursor:pointer; padding:0; text-decoration:underline;
+    text-underline-offset:2px;
   }
-
-  .summary-stat .summary-num {
-    font-family: 'IBM Plex Mono', monospace;
-    font-weight: 700;
-    color: var(--ink);
+  .link-btn:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible{
+    outline:2px solid var(--focus); outline-offset:2px;
   }
-
-  .summary-stat.overdue { background: var(--red-bg); border-color: transparent; color: var(--red); }
-  .summary-stat.overdue .summary-num { color: var(--red); }
-
-  .summary-stat.done { background: var(--teal-bg); border-color: transparent; color: var(--teal); }
-  .summary-stat.done .summary-num { color: var(--teal); }
-
-  .link-btn {
-    background: none;
-    border: none;
-    color: var(--focus);
-    font: inherit;
-    font-size: 13px;
-    cursor: pointer;
-    padding: 0;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+  section.panel{
+    background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:20px;
+    box-shadow:0 1px 2px rgba(60, 40, 16, 0.05), 0 8px 20px rgba(60, 40, 16, 0.06);
   }
-
-  .link-btn:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
-
-  section.panel {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 20px;
-    box-shadow: 0 1px 2px rgba(60, 40, 16, 0.05), 0 8px 20px rgba(60, 40, 16, 0.06);
-  }
-
-  h2 {
-    margin: 0 0 14px;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ink-soft);
-  }
-
-  .panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 14px;
-  }
-
-  .panel-header h2 { margin: 0; }
-
-  .field-row {
-    display: flex;
-    gap: 12px;
-    margin-bottom: 12px;
-    align-items: flex-end;
-    flex-wrap: wrap;
-  }
-
-  .field-row:last-child { margin-bottom: 0; }
+  h2{ margin:0 0 14px; font-size:13px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink-soft); }
+  .panel-header{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .panel-header h2{ margin:0; }
+  .field-row{ display:flex; gap:12px; margin-bottom:12px; align-items:flex-end; flex-wrap:wrap; }
+  .field-row:last-child{ margin-bottom:0; }
   /* Time + Task: line up at the top so the task box can grow downward */
-  #addForm .field-row:first-child { align-items: flex-start; }
+  #addForm .field-row:first-child{ align-items:flex-start; }
   /* The repeating timer on one line: what to do, how often, Start. */
-  #nudgeForm .field-row { flex-wrap: nowrap; }
-  #nudgeForm .grow { min-width: 0; }
-  #nudgeMinutes { width: 72px; }
-
-  .panel-hint {
-    color: var(--ink-soft);
-    font-size: 13px;
-    margin: 0 0 12px;
-  }
+  #nudgeForm .field-row{ flex-wrap:nowrap; }
+  #nudgeForm .grow{ min-width:0; }
+  #nudgeMinutes{ width:72px; }
+  .panel-hint{ color:var(--ink-soft); font-size:13px; margin:0 0 12px; }
 
   /* The last 7 days in Settings: one line a day, newest first. */
-  .week-list { list-style: none; margin: -4px 0 0; padding: 0; font-size: 13px; }
-  .week-list li { display: flex; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); }
-  .week-day { flex: 0 0 52px; color: var(--ink-soft); }
-  .week-count { flex: none; font-variant-numeric: tabular-nums; }
-  .week-tasks { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+  .week-list{ list-style:none; margin:-4px 0 0; padding:0; font-size:13px; }
+  .week-list li{ display:flex; gap:10px; padding:4px 0; border-top:1px solid var(--line); }
+  .week-day{ flex:0 0 52px; color:var(--ink-soft); }
+  .week-count{ flex:none; font-variant-numeric:tabular-nums; }
+  .week-tasks{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink-soft); }
 
   /* The browser centres it and dims the page behind; the look comes from .modal inside. */
-  .settings-dialog {
-    width: min(380px, calc(100% - 40px));
-    max-width: none;
-    padding: 0;
-    border: none;
-    background: none;
-    color: inherit;
-  }
-
-  .settings-dialog::backdrop { background: rgba(30, 22, 10, 0.45); }
-
-  .settings-section {
-    margin: 18px 0 4px;
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--ink-soft);
+  .settings-dialog{ width:min(380px, calc(100% - 40px)); max-width:none; padding:0; border:none; background:none; color:inherit; }
+  .settings-dialog::backdrop{ background:rgba(30, 22, 10, 0.45); }
+  .settings-section{
+    margin:18px 0 4px; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:var(--ink-soft);
   }
 
   /* Covers the room, timer included, so no notification can be worked around: it stays until you click it away. */
-  .takeover {
-    --note-color: var(--brass);
-    width: min(560px, calc(100% - 40px));
-    max-width: none;
-    padding: 32px 28px;
-    border: 2px solid var(--note-color);
-    border-radius: 16px;
-    background: var(--surface);
-    color: inherit;
-    text-align: center;
-    box-shadow: 0 0 80px color-mix(in srgb, var(--note-color) 35%, transparent);
+  .takeover{
+    --note-color:var(--brass); width:min(560px, calc(100% - 40px)); max-width:none; padding:32px 28px; border:2px solid var(--note-color);
+    border-radius:16px; background:var(--surface); color:inherit; text-align:center;
+    box-shadow:0 0 80px color-mix(in srgb, var(--note-color) 35%, transparent);
   }
-
-  .takeover[data-kind="timer"] { --note-color: var(--teal); }
-  .takeover[data-kind="session"] { --note-color: var(--focus); }
-  .takeover[data-kind="warning"] { --note-color: var(--red); }
-
-  .takeover::backdrop { background: rgba(12, 8, 4, 0.88); }
-
-  .takeover-kind {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: var(--note-color);
-  }
-
+  .takeover[data-kind="timer"]{ --note-color:var(--teal); }
+  .takeover[data-kind="session"]{ --note-color:var(--focus); }
+  .takeover[data-kind="warning"]{ --note-color:var(--red); }
+  .takeover::backdrop{ background:rgba(12, 8, 4, 0.88); }
+  .takeover-kind{ margin:0; font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:0.12em; color:var(--note-color); }
   .takeover-kind:focus { outline: none; } /* focused only so a keystroke mid-typing can't press "On it" */
-
-  .takeover-tasks {
-    list-style: none;
-    margin: 14px 0 26px;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-size: clamp(24px, 3.2vw, 38px);
-    line-height: 1.25;
-    overflow-wrap: break-word;
+  .takeover-tasks{
+    list-style:none; margin:14px 0 26px; padding:0; display:flex; flex-direction:column; gap:8px; font-size:clamp(24px, 3.2vw, 38px);
+    line-height:1.25; overflow-wrap:break-word;
   }
-
-  .takeover-tasks li + li { padding-top: 8px; border-top: 1px solid var(--line); }
-
-  .takeover-next { margin: 0 6px 8px; max-width: 100%; overflow-wrap: break-word; }
-
-  .catch-input {
-    box-sizing: border-box;
-    width: 100%;
-    margin-top: 16px;
-    padding: 10px 12px;
-    font: inherit;
-    font-size: 20px;
-    color: var(--ink);
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 8px;
+  .takeover-tasks li + li{ padding-top:8px; border-top:1px solid var(--line); }
+  .takeover-next{ margin:0 6px 8px; max-width:100%; overflow-wrap:break-word; }
+  .catch-input{
+    box-sizing:border-box; width:100%; margin-top:16px; padding:10px 12px; font:inherit; font-size:20px; color:var(--ink);
+    background:var(--paper); border:1px solid var(--line); border-radius:8px;
   }
-
-  .catch-input:focus { outline: 2px solid var(--note-color); outline-offset: 1px; }
-
-  .modal {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 20px;
-    width: 100%;
-    max-width: 380px;
-    box-shadow: 0 12px 32px rgba(60, 40, 16, 0.18);
+  .catch-input:focus{ outline:2px solid var(--note-color); outline-offset:1px; }
+  .modal{
+    background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:20px; width:100%; max-width:380px;
+    box-shadow:0 12px 32px rgba(60, 40, 16, 0.18);
   }
-
-  .modal-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 4px;
+  .modal-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+  .modal-header h2{ margin:0; }
+  .modal-close{
+    background:none; border:none; color:var(--ink-soft); font-size:20px; line-height:1; cursor:pointer; padding:4px 6px; border-radius:6px;
   }
-
-  .modal-header h2 {
-    margin: 0;
+  .modal-close:hover{ color:var(--red); background:var(--paper); }
+  label{ display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--ink-soft); }
+  label.grow{ flex:1; min-width:180px; }
+  input[type="text"], #labelInput, #nudgeMinutes{
+    font-family:inherit; font-size:15px; color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:6px;
+    padding:9px 10px;
   }
-
-  .modal-close {
-    background: none;
-    border: none;
-    color: var(--ink-soft);
-    font-size: 20px;
-    line-height: 1;
-    cursor: pointer;
-    padding: 4px 6px;
-    border-radius: 6px;
+  #nudgeMinutes{ width:100px; }
+  #labelInput{ display:block; width:100%; line-height:1.4; resize:none; overflow:hidden; overflow-wrap:break-word; }
+  .field-hint{ font-size:12px; color:var(--ink-soft); opacity:0.85; }
+  /* The browser's own time field, shown in 12 or 24 hours as the computer is set; its value is always 24-hour "HH:MM". */
+  .time-input{
+    font-family:'IBM Plex Mono', monospace; font-variant-numeric:tabular-nums; font-size:15px; color:var(--ink); background:var(--paper);
+    border:1px solid var(--line); border-radius:6px; padding:8px 6px;
   }
-
-  .modal-close:hover { color: var(--red); background: var(--paper); }
-
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 13px;
-    color: var(--ink-soft);
-  }
-
-  label.grow { flex: 1; min-width: 180px; }
-
-  input[type="text"], #labelInput, #nudgeMinutes {
-    font-family: inherit;
-    font-size: 15px;
-    color: var(--ink);
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 9px 10px;
-  }
-
-  #nudgeMinutes { width: 100px; }
-
-  #labelInput {
-    display: block;
-    width: 100%;
-    line-height: 1.4;
-    resize: none;
-    overflow: hidden;
-    overflow-wrap: break-word;
-  }
-
-  .field-hint {
-    font-size: 12px;
-    color: var(--ink-soft);
-    opacity: 0.85;
-  }
-
-  .time-picker {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-  }
-
-  .tp-select {
-    font-family: 'IBM Plex Mono', monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: 15px;
-    color: var(--ink);
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 9px 6px;
-    cursor: pointer;
-  }
-
-  .tp-select:hover { border-color: var(--brass); }
-
-  .tp-hour, .tp-minute { width: 52px; text-align: center; }
-  .tp-ampm { width: 60px; margin-left: 2px; }
-
-  .tp-colon {
-    font-family: 'IBM Plex Mono', monospace;
-    color: var(--ink-soft);
-    font-weight: 600;
-  }
-
-  .time-picker.compact .tp-select {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--brass-ink);
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 5px;
-    padding: 3px 3px;
-  }
-
-  .time-picker.compact .tp-hour, .time-picker.compact .tp-minute { width: 46px; }
-  .time-picker.compact .tp-ampm { width: 50px; margin-left: 1px; }
-
-  .time-picker.compact .tp-select:hover {
-    border-color: var(--line);
-    background: var(--paper);
-  }
-
-  label.checkbox {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-    color: var(--ink);
-  }
-
-  label.checkbox input { accent-color: var(--brass); width: 16px; height: 16px; }
-
+  .time-input:hover{ border-color:var(--brass); }
+  .time-input.compact{ font-size:14px; font-weight:600; color:var(--brass-ink); background:transparent; border-color:transparent; border-radius:5px; padding:3px; }
+  .time-input.compact:hover{ border-color:var(--line); background:var(--paper); }
+  label.checkbox{ flex-direction:row; align-items:center; gap:8px; font-size:14px; color:var(--ink); }
+  label.checkbox input{ accent-color:var(--brass); width:16px; height:16px; }
   .primary-btn {
     margin-left: auto;
     background: var(--brass);
@@ -753,54 +533,22 @@
     font-weight: 600;
     cursor: pointer;
   }
-
-  .primary-btn:hover { filter: brightness(1.05); }
-
-  .add-toggle-btn {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    background: transparent;
-    border: 1.5px dashed var(--line);
-    border-radius: 8px;
-    padding: 11px;
-    font: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--brass-ink);
-    cursor: pointer;
+  .primary-btn:hover{ filter:brightness(1.05); }
+  .add-toggle-btn{
+    width:100%; display:flex; align-items:center; justify-content:center; gap:6px; background:transparent; border:1.5px dashed var(--line);
+    border-radius:8px; padding:11px; font:inherit; font-size:14px; font-weight:600; color:var(--brass-ink); cursor:pointer;
   }
-
-  .add-toggle-btn:hover { border-color: var(--brass); background: var(--paper); }
-  .add-toggle-btn[hidden] { display: none; }
-  #addFormWrap[hidden] { display: none; }
-
-  .reminder-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
+  .add-toggle-btn:hover{ border-color:var(--brass); background:var(--paper); }
+  .add-toggle-btn[hidden]{ display:none; }
+  #addFormWrap[hidden]{ display:none; }
+  .reminder-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
 
   /* The drawer is narrower than Reminder Bell's page: the text gets its own row under the time. */
-  .reminder-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
+  .reminder-row{
+    display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; border:1px solid var(--line); border-radius:8px;
   }
-
-  .reminder-row.done { opacity: 0.55; }
-
-  .reminder-main { min-width: 0; }
-
+  .reminder-row.done{ opacity:0.55; }
+  .reminder-main{ min-width:0; }
   .reminder-label {
     font-size: 15px;
     white-space: pre-wrap;   /* show the line breaks you typed */
@@ -810,10 +558,8 @@
     padding: 2px 4px;
     margin: -2px -4px;
   }
-
-  .reminder-label:hover { background: var(--paper); }
-
-  .reminder-row.done .reminder-label { text-decoration: line-through; }
+  .reminder-label:hover{ background:var(--paper); }
+  .reminder-row.done .reminder-label{ text-decoration:line-through; }
 
   /* The edit box is a textarea sized to its text so it keeps the exact
      width, line wrapping and height of the label it replaces — nothing
@@ -835,7 +581,6 @@
     overflow: hidden;
     overflow-wrap: break-word;
   }
-
   .daily-toggle {
     display: inline-flex;
     flex-direction: row; /* the drawer's labels otherwise stack their text over the field */
@@ -845,168 +590,61 @@
     color: var(--ink-soft);
     cursor: pointer;
   }
-
-  .daily-toggle input { width: 14px; height: 14px; margin: 0; accent-color: var(--brass); cursor: pointer; }
-
-
-  .pill {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    padding: 3px 8px;
-    border-radius: 999px;
-    white-space: nowrap;
-    background: var(--paper);
-    color: var(--ink-soft);
-    border: 1px solid var(--line);
+  .daily-toggle input{ width:14px; height:14px; margin:0; accent-color:var(--brass); cursor:pointer; }
+  .pill{
+    font-size:11px; font-weight:600; letter-spacing:0.04em; text-transform:uppercase; padding:3px 8px; border-radius:999px;
+    white-space:nowrap; background:var(--paper); color:var(--ink-soft); border:1px solid var(--line);
   }
-
-  .pill.next { background: var(--amber-bg); color: var(--amber); border-color: transparent; }
-  .pill.overdue { background: var(--red-bg); color: var(--red); border-color: transparent; }
-  .pill.done { background: var(--teal-bg); color: var(--teal); border-color: transparent; }
-
-  .row-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
+  .pill.next{ background:var(--amber-bg); color:var(--amber); border-color:transparent; }
+  .pill.overdue{ background:var(--red-bg); color:var(--red); border-color:transparent; }
+  .pill.done{ background:var(--teal-bg); color:var(--teal); border-color:transparent; }
+  .row-actions{ display:flex; align-items:center; gap:4px; }
+  .check-btn{
+    width:28px; height:28px; flex-shrink:0; border-radius:50%; border:1.5px solid var(--line); background:var(--surface);
+    color:var(--ink-soft); opacity:0.5; font-size:14px; font-weight:700; line-height:1; cursor:pointer; display:flex; align-items:center;
+    justify-content:center;
   }
-
-  .check-btn {
-    width: 28px;
-    height: 28px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    border: 1.5px solid var(--line);
-    background: var(--surface);
-    color: var(--ink-soft);
-    opacity: 0.5;
-    font-size: 14px;
-    font-weight: 700;
-    line-height: 1;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  .check-btn:hover{ opacity:1; border-color:var(--teal); color:var(--teal); }
+  .check-btn.checked{ opacity:1; background:var(--teal); border-color:var(--teal); color:#241708; }
+  .delete-btn{
+    background:none; border:none; color:var(--ink-soft); font-size:18px; line-height:1; cursor:pointer; padding:4px 6px; border-radius:6px;
   }
-
-  .check-btn:hover { opacity: 1; border-color: var(--teal); color: var(--teal); }
-
-  .check-btn.checked {
-    opacity: 1;
-    background: var(--teal);
-    border-color: var(--teal);
-    color: #241708;
+  .delete-btn:hover{ color:var(--red); background:var(--paper); }
+  .delete-confirm-btn{
+    background:var(--red); color:#241708; border:none; border-radius:6px; padding:5px 10px; font:inherit; font-size:12px; font-weight:600;
+    cursor:pointer; white-space:nowrap;
   }
-
-  .delete-btn {
-    background: none;
-    border: none;
-    color: var(--ink-soft);
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
-    padding: 4px 6px;
-    border-radius: 6px;
+  .delete-confirm-btn:hover{ filter:brightness(1.08); }
+  .delete-cancel-btn{
+    background:none; border:1px solid var(--line); color:var(--ink-soft); border-radius:6px; padding:5px 10px; font:inherit; font-size:12px;
+    cursor:pointer; white-space:nowrap;
   }
-
-  .delete-btn:hover { color: var(--red); background: var(--paper); }
-
-  .delete-confirm-btn {
-    background: var(--red);
-    color: #241708;
-    border: none;
-    border-radius: 6px;
-    padding: 5px 10px;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    white-space: nowrap;
+  .delete-cancel-btn:hover{ border-color:var(--ink-soft); color:var(--ink); }
+  .empty-note{ color:var(--ink-soft); font-size:14px; }
+  .ghost-btn{
+    background:var(--surface); border:1px solid var(--line); color:var(--ink); border-radius:6px; padding:7px 12px; font:inherit;
+    font-size:13px; cursor:pointer;
   }
-
-  .delete-confirm-btn:hover { filter: brightness(1.08); }
-
-  .delete-cancel-btn {
-    background: none;
-    border: 1px solid var(--line);
-    color: var(--ink-soft);
-    border-radius: 6px;
-    padding: 5px 10px;
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-    white-space: nowrap;
+  .ghost-btn:hover{ border-color:var(--brass); }
+  footer{ text-align:center; font-size:12px; color:var(--ink-soft); padding-top:4px; }
+  .backup-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .file-btn{
+    background:var(--surface); border:1px solid var(--line); color:var(--ink); border-radius:6px; padding:7px 12px; font-size:13px;
+    cursor:pointer; display:inline-flex; align-items:center;
   }
-
-  .delete-cancel-btn:hover { border-color: var(--ink-soft); color: var(--ink); }
-
-  .empty-note {
-    color: var(--ink-soft);
-    font-size: 14px;
-  }
-
-  .ghost-btn {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    color: var(--ink);
-    border-radius: 6px;
-    padding: 7px 12px;
-    font: inherit;
-    font-size: 13px;
-    cursor: pointer;
-  }
-
-  .ghost-btn:hover { border-color: var(--brass); }
-
-  footer {
-    text-align: center;
-    font-size: 12px;
-    color: var(--ink-soft);
-    padding-top: 4px;
-  }
-
-  .backup-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .file-btn {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    color: var(--ink);
-    border-radius: 6px;
-    padding: 7px 12px;
-    font-size: 13px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .file-btn:hover { border-color: var(--brass); }
-
-  .backup-status {
-    font-size: 12px;
-    color: var(--ink-soft);
-  }
-
-  .backup-status.success { color: var(--teal); }
-  .backup-status.error { color: var(--red); }
-
+  .file-btn:hover{ border-color:var(--brass); }
+  .backup-status{ font-size:12px; color:var(--ink-soft); }
+  .backup-status.success{ color:var(--teal); }
+  .backup-status.error{ color:var(--red); }
     .reminder-row > .row-actions{ margin-left:auto; }
     .reminder-row > .reminder-main{ flex:1 0 100%; order:1; }
   }
 
   /* A big version of the chalkboard on the wall: slate in a wooden frame. Its own paper, surface and line colours carry the slate into every panel inside. */
   .drawer{
-    --paper:#1f2723; --surface:#27312c; --line:#3b4740;
-    position:fixed; top:0; left:0; bottom:0; z-index:3;
-    width:min(100vw,460px); overflow-y:auto; padding:20px;
-    display:flex; flex-direction:column; gap:16px;
-    background:radial-gradient(ellipse at 30% 12%, rgba(255,255,255,0.05), transparent 55%), var(--paper);
-    border-right:10px solid #4a3020;
+    --paper:#1f2723; --surface:#27312c; --line:#3b4740; position:fixed; top:0; left:0; bottom:0; z-index:3;
+    width:min(100vw,460px); overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:16px;
+    background:radial-gradient(ellipse at 30% 12%, rgba(255,255,255,0.05), transparent 55%), var(--paper); border-right:10px solid #4a3020;
     box-shadow:20px 0 50px rgba(0,0,0,0.45), inset 0 0 30px rgba(0,0,0,0.4);
   }
   .drawer[hidden]{ display:none; }
@@ -1015,8 +653,7 @@
   .drawer section.panel{ flex-shrink:0; padding:14px; }
   .icon-btn{
     width:34px; height:34px; display:flex; align-items:center; justify-content:center;
-    background:var(--surface); border:1px solid var(--line); border-radius:50%;
-    color:var(--ink-soft); cursor:pointer;
+    background:var(--surface); border:1px solid var(--line); border-radius:50%; color:var(--ink-soft); cursor:pointer;
   }
   .icon-btn:hover{ color:var(--brass); border-color:var(--brass); }
 </style>
@@ -1205,7 +842,7 @@
       <form id="addForm">
         <div class="field-row">
           <label>Time
-            <div class="time-picker-slot" id="timePickerSlot"></div>
+            <input type="time" class="time-input" id="addTime" required>
           </label>
           <label class="grow">Task
             <textarea id="labelInput" rows="1" placeholder="e.g. Stand up and stretch" required maxlength="280"></textarea>
@@ -2017,11 +1654,17 @@
   });
 
   // Rebuilding the reminder list replaces every row, which would throw away
-  // text being typed or close a time dropdown mid-click, so automatic
-  // rebuilds wait while either is in use.
+  // text being typed or a time half-entered, so automatic rebuilds wait
+  // while either is in use.
   function listIsBusy() {
     var active = document.activeElement;
-    return !!editingLabelId || !!(active && active.classList && active.classList.contains('tp-select'));
+    return !!editingLabelId || !!(active && active.classList && active.classList.contains('time-input'));
+  }
+
+  // Pressing a row's button can end an edit. Rebuilding right then would replace that button and lose the click.
+  function renderRemindersAfterClick() {
+    if (pointerDown) document.addEventListener('pointerup', function () { setTimeout(renderReminders); }, { once: true });
+    else renderReminders();
   }
 
 
@@ -2046,9 +1689,7 @@
     if (trimmed) r.label = trimmed;
     editingLabelId = null;
     saveReminders();
-    // Pressing a row's button ends the edit. Rebuilding now would replace that button and lose the click.
-    if (pointerDown) document.addEventListener('pointerup', function () { setTimeout(renderReminders); }, { once: true });
-    else renderReminders();
+    renderRemindersAfterClick();
   }
 
   function cancelLabelEdit() {
@@ -2077,85 +1718,6 @@
   function nowHHMM() {
     var d = new Date();
     return pad(d.getHours()) + ':' + pad(d.getMinutes());
-  }
-
-  // 12-hour parts -> stored 24-hour "HH:MM".
-  function to24(h12, minute, ampm) {
-    var h = parseInt(h12, 10) % 12;
-    if (ampm === 'PM') h += 12;
-    return pad(h) + ':' + pad(parseInt(minute, 10));
-  }
-
-  // Stored 24-hour "HH:MM" -> 12-hour parts for display/editing.
-  function from24(hhmm) {
-    var parts = hhmm.split(':');
-    var h = parseInt(parts[0], 10);
-    var ampm = h >= 12 ? 'PM' : 'AM';
-    var h12 = h % 12;
-    if (h12 === 0) h12 = 12;
-    return { h12: h12, minute: parts[1], ampm: ampm };
-  }
-
-  // A 12-hour hour / minute / AM-PM select trio that reads and writes a
-  // 24-hour "HH:MM" string, so the rest of the app never has to care that
-  // the display is 12-hour.
-  function buildTimePicker(initialHHMM, ariaContext, compact) {
-    var wrap = document.createElement('div');
-    wrap.className = 'time-picker' + (compact ? ' compact' : '');
-
-    var hourSel = document.createElement('select');
-    hourSel.className = 'tp-select tp-hour';
-    hourSel.setAttribute('aria-label', ariaContext ? ('Hour for ' + ariaContext) : 'Hour');
-    for (var h = 1; h <= 12; h++) {
-      var hOpt = document.createElement('option');
-      hOpt.value = String(h);
-      hOpt.textContent = String(h);
-      hourSel.appendChild(hOpt);
-    }
-
-    var colon = document.createElement('span');
-    colon.className = 'tp-colon';
-    colon.textContent = ':';
-
-    var minSel = document.createElement('select');
-    minSel.className = 'tp-select tp-minute';
-    minSel.setAttribute('aria-label', ariaContext ? ('Minute for ' + ariaContext) : 'Minute');
-    for (var m = 0; m < 60; m++) {
-      var mOpt = document.createElement('option');
-      mOpt.value = pad(m);
-      mOpt.textContent = pad(m);
-      minSel.appendChild(mOpt);
-    }
-
-    var ampmSel = document.createElement('select');
-    ampmSel.className = 'tp-select tp-ampm';
-    ampmSel.setAttribute('aria-label', ariaContext ? ('AM or PM for ' + ariaContext) : 'AM or PM');
-    ['AM', 'PM'].forEach(function (v) {
-      var aOpt = document.createElement('option');
-      aOpt.value = v;
-      aOpt.textContent = v;
-      ampmSel.appendChild(aOpt);
-    });
-
-    wrap.appendChild(hourSel);
-    wrap.appendChild(colon);
-    wrap.appendChild(minSel);
-    wrap.appendChild(ampmSel);
-
-    function setValue(hhmm) {
-      var parts = from24(hhmm);
-      hourSel.value = String(parts.h12);
-      minSel.value = parts.minute;
-      ampmSel.value = parts.ampm;
-    }
-
-    function getValue() {
-      return to24(hourSel.value, minSel.value, ampmSel.value);
-    }
-
-    setValue(initialHHMM);
-
-    return { el: wrap, getValue: getValue, setValue: setValue, hourSel: hourSel, minSel: minSel, ampmSel: ampmSel };
   }
 
   function skipDateFor(time) {
@@ -2258,7 +1820,7 @@
     var active = document.activeElement;
     var activeRow = active && active.matches(':focus-visible') && active.closest('.reminder-row');
     var refocusId = activeRow ? activeRow.dataset.id : null;
-    var refocusClass = activeRow ? active.classList[active.classList.contains('tp-select') ? 1 : 0] : null;
+    var refocusClass = activeRow ? active.classList[0] || '' : null;
 
     var sorted = reminders.slice().sort(function (a, b) {
       if (a.completed !== b.completed) return a.completed ? 1 : -1;
@@ -2289,18 +1851,22 @@
       li.className = 'reminder-row' + (r.completed ? ' done' : '');
       li.dataset.id = r.id;
 
-      var timePicker = buildTimePicker(r.time, r.label, true);
-      function commitRowTime() {
-        r.time = timePicker.getValue();
+      var timeInput = document.createElement('input');
+      timeInput.type = 'time';
+      timeInput.className = 'time-input compact';
+      timeInput.value = r.time;
+      timeInput.setAttribute('aria-label', 'Time for ' + r.label);
+      // Saved when you leave the field: the browser reports a change after each part (hour, then minute),
+      // and rebuilding the list mid-way would throw you out of it.
+      timeInput.addEventListener('blur', function () {
+        if (!timeInput.value || timeInput.value === r.time) return;
+        r.time = timeInput.value;
         r.skipDate = skipDateFor(r.time);
         r.lastFiredKey = null;
         if (!r.repeat) { r.completed = false; }
         saveReminders();
-        renderReminders();
-      }
-      timePicker.hourSel.addEventListener('change', commitRowTime);
-      timePicker.minSel.addEventListener('change', commitRowTime);
-      timePicker.ampmSel.addEventListener('change', commitRowTime);
+        renderRemindersAfterClick();
+      });
 
       var main = document.createElement('div');
       main.className = 'reminder-main';
@@ -2432,7 +1998,7 @@
         actions.appendChild(del);
       }
 
-      li.appendChild(timePicker.el);
+      li.appendChild(timeInput);
       li.appendChild(daily);
       li.appendChild(urgent);
       li.appendChild(main);
@@ -2862,8 +2428,8 @@
     if (!drawer.hidden) setDrawer(false);
   });
 
-  var addTimePicker = buildTimePicker(nowHHMM(), 'new reminder', false);
-  document.getElementById('timePickerSlot').appendChild(addTimePicker.el);
+  var addTimeInput = document.getElementById('addTime');
+  addTimeInput.value = nowHHMM();
 
   // The add-reminder form starts collapsed behind a small button so the
   // upcoming list gets more of the page — it only opens when needed, and
@@ -2895,13 +2461,13 @@
   addCancelBtn.addEventListener('click', function () {
     form.reset();
     fitTextarea(labelInput);
-    addTimePicker.setValue(nowHHMM());
+    addTimeInput.value = nowHHMM();
     closeAddForm();
   });
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    var time = addTimePicker.getValue();
+    var time = addTimeInput.value;
     var label = cleanLabel(labelInput.value);
     if (!time || !label) return;
     reminders.push({
@@ -2919,7 +2485,7 @@
     renderReminders();
     form.reset();
     fitTextarea(labelInput);
-    addTimePicker.setValue(nowHHMM());
+    addTimeInput.value = nowHHMM();
     closeAddForm();
   });
 
