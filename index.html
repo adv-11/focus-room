@@ -912,7 +912,7 @@
     <p class="panel-hint" id="weekTotal"></p>
     <ol class="week-list" id="weekList"></ol>
     <h3 class="settings-section">Notifications</h3>
-    <p class="panel-hint">The room is silent. Reminders, the repeating timer and the focus timer each fill the screen until you click them away. During a focus session, reminders and the repeating timer wait until it ends, unless a reminder is marked Urgent.</p>
+    <p class="panel-hint">The room is silent. Reminders, the repeating timer and the focus timer each fill the screen until you click them away. Reminders and the repeating timer stay held during focus and pauses, unless a reminder is marked Urgent. When focus ends, choose whether the task is finished or needs another session; your break starts after that choice.</p>
     <div class="field-row">
       <button class="link-btn" id="testNotesBtn" type="button">Test notifications</button>
     </div>
@@ -934,6 +934,8 @@
   <p class="takeover-kind" id="takeoverKind" tabindex="-1" autofocus>Starting now</p>
   <ul class="takeover-tasks" id="takeoverTasks"></ul>
   <button type="button" class="btn btn-primary takeover-next" id="takeoverNextBtn" hidden></button>
+  <button type="button" class="btn btn-primary takeover-next" id="taskFinishedBtn" hidden>Task finished</button>
+  <button type="button" class="btn btn-ghost takeover-next" id="continueTaskBtn" hidden>Continue after break</button>
   <button type="button" class="btn btn-primary" id="takeoverOkBtn">On it</button>
 </dialog>
 
@@ -948,6 +950,15 @@
   <p class="takeover-kind" id="intentKind">What's this session for?</p>
   <form method="dialog">
     <input class="catch-input" id="intentInput" type="text" maxlength="80" autocomplete="off" required aria-labelledby="intentKind" placeholder="One task. Enter starts the timer">
+  </form>
+</dialog>
+
+<dialog class="takeover" id="switchDialog" data-kind="session" aria-labelledby="switchKind" aria-describedby="switchDetails">
+  <p class="takeover-kind" id="switchKind">Switch tasks and end this session?</p>
+  <p id="switchDetails"></p>
+  <form method="dialog">
+    <button class="btn btn-primary" value="cancel" autofocus>Keep current session</button>
+    <button class="btn btn-ghost" value="switch">Switch tasks</button>
   </form>
 </dialog>
 
@@ -1061,25 +1072,30 @@
     total: settings.focus, // this session's length: the default, or a time box's
     task: null, // the priority being time-boxed, if any
     boxRow: null, // and which of the three it is
-    priorityCleared: false // Reset leaves the monitor clear until a priority is explicitly chosen.
+    priorityCleared: false, // Reset leaves the monitor clear until a priority is explicitly chosen.
+    review: null, // A finished focus session awaiting Task finished / Continue after break.
+    resumeTask: null // The task and duration to offer after the break.
   };
-  // Reminders and the repeating timer that rang during focus, shown once it ends or stops. Urgent reminders don't wait.
+  // Reminders stay held through pauses, and are shown when the session ends or is reset. Urgent reminders don't wait.
   // Saved rather than kept in the tab, so a tab closed mid-session doesn't lose them, and whichever tab is open shows them.
   var HELD_KEY = 'lockedInRoom.held.v1';
   function isFocusing(){
     return timer.running && timer.mode === 'focus';
+  }
+  function isProtectedSession(){
+    return timer.mode === 'focus' && (timer.running || timer.endAt != null);
   }
   function dropHeld(matches){
     var held = loadList(HELD_KEY), kept = held.filter(function(n){ return !matches(n); });
     if(kept.length !== held.length) saveJSON(HELD_KEY, kept);
   }
   function ring(kind, text, id, urgent){ // now, or once focus ends
-    if(urgent || !isFocusing()) showNote(kind, text, id);
+    if(urgent || !isProtectedSession()) showNote(kind, text, id);
     else saveJSON(HELD_KEY, loadList(HELD_KEY).concat({ kind:kind, text:text, id:id }));
   }
   var timerRestored = false; // until the saved timer is back, a reload's first redraws see a stopped timer
-  function releaseHeld(){ // called on every redraw: once focus has ended or stopped, what waited rings
-    if(!timerRestored || isFocusing()) return;
+  function releaseHeld(){ // called on every redraw: once the protected session ends, what waited rings
+    if(!timerRestored || isProtectedSession()) return;
     var held = loadList(HELD_KEY);
     if(!held.length) return;
     saveJSON(HELD_KEY, []); // emptied first, so another tab redrawing next doesn't show them twice
@@ -1095,6 +1111,7 @@
     timer.total = timer.remaining = seconds;
     timer.task = timer.boxRow = null;
     timer.priorityCleared = false;
+    timer.review = timer.resumeTask = null;
   }
   function formatMMSS(totalSec){
     var m = Math.floor(totalSec/60), s = totalSec%60;
@@ -1107,7 +1124,7 @@
     digitsEl.textContent = formatMMSS(preview && boxMinutes(next) ? boxMinutes(next)*60 : timer.remaining);
     var frac = 1 - (timer.remaining / sessionLength());
     ringProgress.style.strokeDashoffset = (CIRC * (1-frac)).toFixed(2);
-    startBtn.textContent = timer.running ? 'Pause' : (timer.remaining === sessionLength() ? (timer.mode === 'focus' && (timer.task || next) ? 'Start priority' : MODE_START_LABELS[timer.mode]) : 'Resume');
+    startBtn.textContent = timer.review ? 'Review session' : (timer.running ? 'Pause' : (timer.endAt != null || timer.remaining !== sessionLength() ? 'Resume' : (timer.mode === 'focus' && (timer.task || next) ? 'Start priority' : MODE_START_LABELS[timer.mode])));
     skipBtn.style.visibility = (timer.mode !== 'focus') ? 'visible' : 'hidden'; // keeps its space, so the ring doesn't jump when a break starts
     // Preview the first unfinished priority before starting; keep the chosen task while paused.
     var note = timer.mode !== 'focus' ? 'Get up and move' : (timer.task || (next && next.text.value.trim()) || "What's this session for?");
@@ -1116,6 +1133,7 @@
     ringNote.classList.toggle('is-prompt', timer.mode === 'focus' && !timer.task && !next);
     markBoxedPriority();
     document.body.classList.toggle('focusing', isFocusing());
+    if(taskFinishedBtn) syncReviewActions();
     releaseHeld();
     renderTitle();
   }
@@ -1158,7 +1176,7 @@
     }
   }
   function start(){
-    if(timer.running) return;
+    if(timer.running || timer.review) return;
     preparePriority();
     timer.running = true;
     timer.endAt = Date.now() + timer.remaining*1000;
@@ -1184,9 +1202,14 @@
   // Take on a saved state: after a refresh, or when another tab changes the timer.
   function applyTimer(saved){
     clearInterval(tickHandle);
-    Object.assign(timer, { priorityCleared:false }, saved);
+    var hadReview = !!timer.review;
+    Object.assign(timer, { priorityCleared:false, review:null, resumeTask:null }, saved);
     if(timer.running){ tickHandle = setInterval(tick, 250); tick(); }
     render(); // tick only redraws when the seconds change, and the mode or button may have
+    if(takeoverEl){
+      if(timer.review) showSessionNote(true, timer.review.task, true);
+      else if(hadReview) clearTakeoverNotes();
+    }
   }
   function updateStreak(day){ // day: when the session ended, today unless given
     day = day || todayStr();
@@ -1194,9 +1217,9 @@
     stats.streak = (daysBetween(stats.lastActiveDate, day) === 1) ? stats.streak+1 : 1;
     stats.lastActiveDate = day;
   }
-  // Very short timers are for testing, so they don't touch the streak or totals.
+  // Every deliberately completed session counts, regardless of length.
   function countsAsSession(seconds){
-    return seconds >= 600;
+    return Number.isFinite(seconds) && seconds > 0;
   }
   function creditSession(seconds, task, day){ // true if it counted. day: when it ended, if the page was closed then
     if(!countsAsSession(seconds)) return false;
@@ -1225,17 +1248,33 @@
     if(saved && saved.endAt !== timer.endAt){ applyTimer(saved); return; } // another tab already finished this one
     var enteringBreak = timer.mode === 'focus';
     var task = timer.task;
-    var counted = enteringBreak && creditSession(sessionLength(), task);
+    var seconds = sessionLength(), boxRow = timer.boxRow, endedAt = timer.endAt;
+    var resumeTask = timer.resumeTask;
+    var counted = enteringBreak && creditSession(seconds, task, todayStr(new Date(endedAt)));
     var next = enteringBreak ? 'break' : 'focus';
     startFresh(next, settings[next]); // a time box ends back on the default lengths
+    timer.review = enteringBreak ? { task:task, boxRow:boxRow, seconds:seconds, endedAt:endedAt } : null;
+    timer.resumeTask = null;
+    if(!enteringBreak && resumeTask) restoreTask(resumeTask);
+    if(switchEl && switchEl.open) switchEl.close('cancel');
+    saveTimer(); // Save the review before displaying it, so reloads cannot credit it twice.
     if(counted) renderProgress(true);
     showSessionNote(enteringBreak, task, counted);
     flashRing();
-    if(enteringBreak){ start(); } else { saveTimer(); render(); }
+    render(); // The break waits for the session-end decision.
+  }
+  function restoreTask(task){
+    timer.task = task.task;
+    timer.total = timer.remaining = task.seconds;
+    var p = priorityRows[task.boxRow];
+    timer.boxRow = p && p.text.value.trim() === task.task && !p.row.classList.contains('done') ? task.boxRow : null;
   }
   function skipBreak(){
-    if(timer.mode === 'focus') return;
+    if(timer.mode === 'focus' || timer.review) return;
+    var resumeTask = timer.resumeTask;
     startFresh('focus', settings.focus);
+    timer.resumeTask = null;
+    if(resumeTask) restoreTask(resumeTask);
     saveTimer();
     render();
   }
@@ -1248,6 +1287,7 @@
   // A fresh focus session with no priority to work on asks what it's for first: a session about nothing drifts.
   var intentEl = document.getElementById('intentDialog'), intentInput = document.getElementById('intentInput');
   startBtn.addEventListener('click', function(){
+    if(timer.review){ showSessionNote(true, timer.review.task, true); return; }
     if(timer.running) return pause();
     preparePriority();
     if(timer.mode === 'focus' && !timer.task && timer.remaining === sessionLength()){
@@ -1265,13 +1305,17 @@
     start();
   });
   resetBtn.addEventListener('click', function(){
-    if(timer.mode === 'focus' && sessionLength() - timer.remaining >= 60){ // a focus session given up part-way, not a misclick
-      var history = loadHistory(), day = dayEntry(history, todayStr());
-      day.stopped = (day.stopped || 0) + 1;
-      saveJSON(HISTORY_KEY, history);
-    }
+    if(timer.review){ showSessionNote(true, timer.review.task, true); return; }
+    if(timer.running) pause();
+    recordEarlyStop();
     reset();
   });
+  function recordEarlyStop(){
+    if(timer.mode !== 'focus' || sessionLength() - timer.remaining <= 0) return;
+    var history = loadHistory(), day = dayEntry(history, todayStr());
+    day.stopped = (day.stopped || 0) + 1;
+    saveJSON(HISTORY_KEY, history);
+  }
   skipBtn.addEventListener('click', skipBreak);
 
   /* ---------- inline timer-length editing (click the digits) ---------- */
@@ -1352,6 +1396,7 @@
   var sessionDotsEl = document.getElementById('sessionDots');
   var progressTextEl = document.getElementById('progressText');
   function formatFocused(seconds){
+    if(seconds > 0 && seconds < 60) return Math.round(seconds)+'s';
     var mins = Math.round(seconds/60), h = Math.floor(mins/60);
     return h ? h+'h '+pad(mins%60)+'m' : mins+'m';
   }
@@ -1366,11 +1411,11 @@
     }
     if(justEarned && done % 4 === 0) sessionDotsEl.classList.add('set-done'); // a whole set: they all light up
     else sessionDotsEl.classList.remove('set-done');
-    var text = done ? formatFocused(stats.focusedSec) + ' today' : 'No sessions yet today';
+    var text = done ? formatFocused(stats.focusedSec) + ' session time today' : 'No sessions yet today';
     if(done > shown) text = '+' + (done - shown) + ' · ' + text;
     progressTextEl.textContent = text;
     progressStreakEl.textContent = stats.streak >= 2 ? stats.streak + '-day streak' : '';
-    progressTrayEl.setAttribute('aria-label', done + ' focus session' + (done === 1 ? '' : 's') + ' today, ' + formatFocused(stats.focusedSec) + (stats.streak >= 2 ? ', ' + stats.streak + '-day streak' : ''));
+    progressTrayEl.setAttribute('aria-label', done + ' completed session' + (done === 1 ? '' : 's') + ' today, ' + formatFocused(stats.focusedSec) + ' session time' + (stats.streak >= 2 ? ', ' + stats.streak + '-day streak' : ''));
   }
   var progressStreakEl = document.getElementById('progressStreak');
   var progressTrayEl = document.getElementById('progressTray');
@@ -1600,15 +1645,39 @@
       render();
     });
     // Time-boxing: a focus session as long as this task's box, started now, replacing any session or break already running.
-    p.row.querySelector('.priority-start').addEventListener('click', function(){
-      var mins = boxMinutes(p);
-      p.box.value = mins || '';
-      startFresh('focus', mins ? mins*60 : settings.focus); // this session only: the default focus length stays as it is
-      timer.task = p.text.value.trim() || 'Priority ' + (i+1);
-      timer.boxRow = i;
-      start();
-    });
+    p.row.querySelector('.priority-start').addEventListener('click', function(){ requestPriority(i); });
   });
+  var switchEl = document.getElementById('switchDialog'), pendingSwitch = null;
+  function requestPriority(i){
+    if(timer.review) return;
+    var p = priorityRows[i];
+    if(isProtectedSession()){
+      if(timer.boxRow === i && timer.task === p.text.value.trim()){ start(); return; }
+      pendingSwitch = { row:i, endAt:timer.endAt, task:timer.task };
+      document.getElementById('switchDetails').textContent = 'Current: ' + timer.task + '. Switch to: ' + (p.text.value.trim() || 'Priority ' + (i+1)) + '.';
+      switchEl.returnValue = '';
+      switchEl.showModal();
+      return;
+    }
+    beginPriority(i);
+  }
+  function beginPriority(i){
+    var p = priorityRows[i], mins = boxMinutes(p);
+    p.box.value = mins || '';
+    startFresh('focus', mins ? mins*60 : settings.focus);
+    timer.task = p.text.value.trim() || 'Priority ' + (i+1);
+    timer.boxRow = i;
+    start();
+  }
+  function confirmPrioritySwitch(){
+    var choice = pendingSwitch;
+    pendingSwitch = null;
+    if(switchEl.returnValue !== 'switch' || !choice || !isProtectedSession() || timer.endAt !== choice.endAt || timer.task !== choice.task) return;
+    if(timer.running) pause();
+    recordEarlyStop();
+    beginPriority(choice.row);
+  }
+  switchEl.addEventListener('close', confirmPrioritySwitch);
   // The row being time-boxed is lit up on the note, while its session runs or waits paused.
   function markBoxedPriority(){
     priorityRows.forEach(function(p, i){
@@ -1617,18 +1686,14 @@
   }
 
   /* ---------- resume after a refresh, stay in step with other tabs ---------- */
-  var savedTimer = loadJSON(TIMER_KEY, null);
-  if(savedTimer && MODE_LABELS[savedTimer.mode] && typeof savedTimer.remaining === 'number'){
-    if(savedTimer.running && savedTimer.endAt <= Date.now()){
-      // It ended while the page was closed: counted on the day it ended.
-      if(savedTimer.mode === 'focus') creditSession(savedTimer.total || settings.focus, savedTimer.task, todayStr(new Date(savedTimer.endAt)));
-      saveTimer();
-    } else {
-      applyTimer(savedTimer);
-    }
+  function restoreTimer(){
+    var savedTimer = loadJSON(TIMER_KEY, null);
+    timerRestored = true;
+    if(savedTimer && MODE_LABELS[savedTimer.mode] && typeof savedTimer.remaining === 'number') applyTimer(savedTimer);
+    checkRollover();
+    render();
+    renderProgress();
   }
-  checkRollover(); // a new day since the page was last open. After the credit above, so a session that ended yesterday keeps the streak going
-  timerRestored = true;
   window.addEventListener('storage', function(e){
     if(e.key === TIMER_KEY) applyTimer(loadJSON(e.key, timer));
     else if(e.key === TIMER_SETTINGS_KEY){ settings = loadSettings(); render(); renderPriorities(); }
@@ -2058,12 +2123,39 @@
   }
 
   function clearTakeoverNotes() {
+    if(timer.review) return; // A session-end decision is required before the break can begin.
     offerNext(-1);
     TAKEOVER_KINDS.forEach(function (kind) { removeNotes('[data-kind="' + kind + '"]'); });
   }
 
   // "Break over" offers the next unfinished priority, so going back to work is one click instead of a decision.
   var takeoverNextBtn = document.getElementById('takeoverNextBtn'), takeoverOkBtn = document.getElementById('takeoverOkBtn');
+  var taskFinishedBtn = document.getElementById('taskFinishedBtn'), continueTaskBtn = document.getElementById('continueTaskBtn');
+  function syncReviewActions(){
+    var reviewing = !!timer.review;
+    taskFinishedBtn.hidden = continueTaskBtn.hidden = !reviewing;
+    takeoverOkBtn.hidden = reviewing;
+    if(reviewing) takeoverNextBtn.hidden = true;
+  }
+  function acknowledgeReview(finished){
+    var review = timer.review;
+    if(!review) return;
+    var saved = loadJSON(TIMER_KEY, null);
+    if(saved && (!saved.review || saved.review.endedAt !== review.endedAt)){ applyTimer(saved); return; }
+    var p = priorityRows[review.boxRow];
+    if(finished && p && p.text.value.trim() === review.task){
+      setDone(p, true);
+      savePriorities();
+    }
+    timer.resumeTask = finished ? null : { task:review.task, boxRow:review.boxRow, seconds:review.seconds };
+    timer.review = null;
+    saveJSON(CAUGHT_KEY, []);
+    clearTakeoverNotes();
+    syncReviewActions();
+    start(); // Acknowledgement, rather than reading the screen, starts the break clock.
+  }
+  taskFinishedBtn.addEventListener('click', function(){ acknowledgeReview(true); });
+  continueTaskBtn.addEventListener('click', function(){ acknowledgeReview(false); });
   var nextRow = -1;
   function offerNext(row) {
     nextRow = row;
@@ -2075,10 +2167,12 @@
   takeoverNextBtn.addEventListener('click', function () {
     var row = nextRow;
     clearTakeoverNotes();
-    priorityRows[row].row.querySelector('.priority-start').click();
+    if(row === -2) startBtn.click();
+    else if(row >= 0) priorityRows[row].row.querySelector('.priority-start').click();
   });
 
   function syncTakeover() {
+    syncReviewActions();
     var kinds = TAKEOVER_KINDS.filter(noteIsUp);
     if (!kinds.length) {
       if (takeoverEl.open) takeoverEl.close();
@@ -2120,12 +2214,14 @@
   function showSessionNote(enteringBreak, task, counted) {
     removeNotes('[data-kind="session"]');
     offerNext(enteringBreak ? -1 : priorityRows.findIndex(function (p) { return p.text.value.trim() && !p.row.classList.contains('done'); }));
-    if (!enteringBreak) { showNote('session', 'Break over. Ready for the next session.'); return; }
+    if (!enteringBreak) {
+      if(timer.task){ nextRow = -2; takeoverNextBtn.hidden = false; takeoverNextBtn.textContent = 'Continue: ' + timer.task; }
+      showNote('session', 'Break over. Ready for the next session.'); return;
+    }
     var text = 'Focus session done' + (task ? ': ' + task : '') + '.';
     if (counted) text += ' That\'s ' + stats.sessions + ' today (' + formatFocused(stats.focusedSec) + ').'; // a little reward for the one just finished
-    showNote('session', text + ' Break time: get up and move.');
+    showNote('session', text + ' Your break starts after you choose below.');
     var caught = loadList(CAUGHT_KEY);
-    if (caught.length) saveJSON(CAUGHT_KEY, []);
     caught.forEach(function (thought) { showNote('session', 'Caught: ' + thought); });
   }
 
@@ -2414,8 +2510,8 @@
     var sessions = 0, seconds = 0, stopped = 0;
     rows.forEach(function (row) { sessions += row.sessions; seconds += row.focusedSec; stopped += row.stopped; });
     document.getElementById('weekTotal').textContent = sessions
-      ? sessions + ' session' + (sessions === 1 ? '' : 's') + ' · ' + formatFocused(seconds) + ' focused' + (stopped ? ' · ' + stopped + ' stopped early' : '')
-      : 'No sessions yet. Focus sessions of 10 minutes or more show up here.';
+      ? sessions + ' session' + (sessions === 1 ? '' : 's') + ' · ' + formatFocused(seconds) + ' session time' + (stopped ? ' · ' + stopped + ' stopped early' : '')
+      : 'No sessions yet. Completed sessions of any length show up here.';
     var weekListEl = document.getElementById('weekList');
     weekListEl.textContent = '';
     rows.forEach(function (row, i) {
@@ -2518,6 +2614,7 @@
   // export/import wiring below, so a problem there can never leave the
   // list empty or the clock frozen.
   renderReminders();
+  restoreTimer(); // Restore the protected session before checking reminders on this load.
   checkReminders();
   setInterval(checkReminders, 1000);
 

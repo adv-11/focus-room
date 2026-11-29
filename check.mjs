@@ -115,7 +115,9 @@ assert.deepEqual([nextDayStats.date, nextDayStats.sessions, nextDayStats.focused
 assert.equal(afterRollover('2026-10-22T00:01:00', statsOn('2026-10-20', '2026-10-20', 3)).streak, 0, 'a whole missed day ends the streak');
 assert.equal(afterRollover('2026-10-20T23:00:00', statsOn('2026-10-20', '2026-10-20', 3)).sessions, 2, 'the same day changes nothing');
 
-assert.ok(!evening.countsAsSession(599), 'short test timers do not count');
+assert.ok(evening.countsAsSession(1), 'a deliberately completed one-second session counts');
+assert.ok(evening.countsAsSession(599), 'short sessions count');
+assert.ok(!evening.countsAsSession(0) && !evening.countsAsSession(-1) && !evening.countsAsSession(NaN) && !evening.countsAsSession(Infinity), 'invalid durations never count');
 assert.ok(evening.countsAsSession(600));
 
 // Moving an old to-do list onto the priorities note: nothing may be lost, since the old list is deleted afterwards.
@@ -155,7 +157,7 @@ assert.equal(prepare(priorities, { priorityCleared: true }).task, null, 'Start f
 const noteBeforeReset = JSON.stringify(priorities);
 const resetResult = new Function('priorityRows', `
   var timer = { mode:'focus', running:true, endAt:123, remaining:540, total:900, task:'Write the draft', boxRow:1 };
-  var settings = { focus:1500, break:300 }, tickHandle = 123, saved, HELD_KEY = 'held', timerRestored = true;
+  var settings = { focus:1500, break:300 }, tickHandle = 123, saved, HELD_KEY = 'held', timerRestored = true, taskFinishedBtn = null, takeoverEl = null;
   function loadJSON(key, fallback){ return fallback; } function saveJSON(){}
   var digitsEl = {}, startBtn = {}, skipBtn = { style:{} }, ringProgress = { style:{} }, CIRC = 578;
   var ringNote = { classList:{ toggle:function(){} } };
@@ -163,7 +165,7 @@ const resetResult = new Function('priorityRows', `
   var MODE_START_LABELS = { focus:'Start focus', break:'Start break' };
   function clearInterval(){} function renderTitle(){} function markBoxedPriority(){}
   function saveTimer(){ saved = JSON.parse(JSON.stringify(timer)); }
-  ${['pad', 'formatMMSS', 'boxMinutes', 'nextPriority', 'sessionLength', 'startFresh', 'preparePriority', 'reset', 'render', 'applyTimer', 'isFocusing', 'loadList', 'releaseHeld'].map(source).join('\n')}
+  ${['pad', 'formatMMSS', 'boxMinutes', 'nextPriority', 'sessionLength', 'startFresh', 'preparePriority', 'reset', 'render', 'applyTimer', 'isFocusing', 'isProtectedSession', 'loadList', 'releaseHeld'].map(source).join('\n')}
   reset();
   var display = [digitsEl.textContent, ringNote.textContent, startBtn.textContent];
   preparePriority();
@@ -207,11 +209,11 @@ assert.equal(evening.readBackup(history([])), null, 'a history that is a list');
 
 // During focus, reminders and the repeating timer wait for it to end; urgent reminders don't.
 const rings = new Function(`
-  var timer = { running:true, mode:'focus' }, shown = [], store = {}, HELD_KEY = 'held', timerRestored = true;
+  var timer = { running:true, mode:'focus', endAt:123 }, shown = [], store = {}, HELD_KEY = 'held', timerRestored = true;
   function loadJSON(key, fallback){ return key in store ? JSON.parse(store[key]) : fallback; }
   function saveJSON(key, value){ store[key] = JSON.stringify(value); }
   function showNote(kind, text, id){ shown.push(text); }
-  ${['isFocusing', 'loadList', 'dropHeld', 'ring', 'releaseHeld'].map(source).join('\n')}
+  ${['isFocusing', 'isProtectedSession', 'loadList', 'dropHeld', 'ring', 'releaseHeld'].map(source).join('\n')}
   ring('reminder', 'Stretch', 'r1');
   ring('timer', 'Drink water');
   ring('reminder', 'Deleted meanwhile', 'r4');
@@ -223,22 +225,112 @@ const rings = new Function(`
   timerRestored = false; timer.running = false; // a reload, before the saved running timer is back
   releaseHeld();
   var beforeRestore = shown.length;
-  timerRestored = true; // paused, reset or on to the break
+  timerRestored = true; // restored while paused: protection continues
+  ring('reminder', 'Arrived while paused', 'r5');
+  releaseHeld();
+  var whilePaused = shown.slice();
+  timer.endAt = null; // Reset ends the protected session.
   releaseHeld();
   var after = shown.slice();
   releaseHeld();
   timer.mode = 'break'; timer.running = true;
   ring('reminder', 'Call back', 'r3');
   store.held = '"broken"'; timer.running = false; releaseHeld(); // a damaged value is ignored
-  return { during, saved, stillFocusing, beforeRestore, after, again:shown.length, onBreak:shown[shown.length-1] };
+  return { during, saved, stillFocusing, beforeRestore, whilePaused, after, again:shown.length, onBreak:shown[shown.length-1] };
 `)();
 assert.equal(rings.beforeRestore, 1, "a reload's first redraw, before the saved timer is back, lets nothing out");
 assert.deepEqual(rings.during, ['Leave for the airport'], 'only the urgent one interrupts focus');
 assert.deepEqual(rings.saved, ['Stretch', 'Drink water'], 'the held ones are saved, so closing the tab keeps them, and a deleted one goes');
 assert.deepEqual(rings.stillFocusing, rings.during, 'nothing comes out while focus goes on');
-assert.deepEqual(rings.after, ['Leave for the airport', 'Stretch', 'Drink water'], 'the rest ring once focus stops');
-assert.equal(rings.again, 4, 'each held one rings once, then a break rings at once');
+assert.deepEqual(rings.whilePaused, rings.during, 'pausing and new reminders during pause keep the queue held');
+assert.deepEqual(rings.after, ['Leave for the airport', 'Stretch', 'Drink water', 'Arrived while paused'], 'Reset releases the held reminders');
+assert.equal(rings.again, 5, 'each held one rings once, then a break rings at once');
 assert.equal(rings.onBreak, 'Call back');
+
+// The full completion -> reload -> decision -> break -> next-session transition.
+const completionFlow = (finished, rename = false, expired = false) => new Function('finished', 'rename', 'expired', `
+  var settings = { focus:1500, break:300 }, tickHandle, TIMER_KEY = 'timer', CAUGHT_KEY = 'caught';
+  var timer = { mode:'focus', running:true, endAt:Date.now()-1000, total:540, remaining:0, task:'Draft', boxRow:0 };
+  var store = { timer:JSON.stringify(timer), caught:JSON.stringify(['Look up a reference']) }, credits = 0, starts = 0, dismissed = 0;
+  var done = false, savedPriorities = 0, taskFinishedBtn, takeoverEl = null, switchEl = { open:false };
+  var priorityRows = [{text:{value:'Draft'},box:{value:'9'},row:{classList:{contains:function(){return done;}}}}];
+  function setDone(p, value){ done = value; } function savePriorities(){ savedPriorities++; }
+  function loadJSON(key, fallback){ return key in store ? JSON.parse(store[key]) : fallback; }
+  function saveJSON(key, value){ store[key] = JSON.stringify(value); }
+  function saveTimer(){ saveJSON(TIMER_KEY, timer); }
+  function creditSession(){ credits++; return true; }
+  function render(){} function renderProgress(){} function showSessionNote(){} function flashRing(){}
+  function clearInterval(){} function setInterval(){ if(timer.mode === 'break') starts++; return 1; }
+  function todayStr(){ return '2026-11-28'; }
+  function syncReviewActions(){} function offerNext(){} function removeNotes(){ dismissed++; }
+  var TAKEOVER_KINDS = ['session'];
+  ${['sessionLength','startFresh','completeSession','restoreTask','acknowledgeReview','clearTakeoverNotes','start','preparePriority','nextPriority','boxMinutes','applyTimer','tick'].map(source).join('\n')}
+  if(expired) applyTimer(JSON.parse(store.timer));
+  else completeSession();
+  var awaiting = JSON.parse(JSON.stringify(timer)), startsBeforeChoice = starts;
+  clearTakeoverNotes();
+  var dismissedBeforeChoice = dismissed;
+  applyTimer(JSON.parse(store.timer));
+  var survivedReload = !!timer.review;
+  if(rename) priorityRows[0].text.value = 'A different task';
+  acknowledgeReview(finished);
+  var afterChoice = JSON.parse(JSON.stringify(timer)), caughtAfter = JSON.parse(store.caught);
+  acknowledgeReview(finished); // Double click must not start or credit another session.
+  var startsAfterChoice = starts;
+  timer.remaining = 0;
+  completeSession(); // break over: wait for the user's next start
+  return {awaiting, startsBeforeChoice, dismissedBeforeChoice, survivedReload, afterChoice, caughtAfter, startsAfterChoice,
+    afterBreak:timer, done, savedPriorities, credits};
+`)(finished, rename, expired);
+const continuing = completionFlow(false);
+assert.deepEqual([continuing.awaiting.mode, continuing.awaiting.running, continuing.awaiting.remaining], ['break', false, 300], 'finishing focus prepares a full stopped break');
+assert.equal(continuing.startsBeforeChoice, 0, 'reading the completion screen never consumes break time');
+assert.equal(continuing.dismissedBeforeChoice, 0, 'Esc or generic dismissal cannot bypass the completion choice');
+assert.ok(continuing.survivedReload, 'the session-end choice survives reload');
+assert.deepEqual([continuing.afterChoice.mode, continuing.afterChoice.running, continuing.afterChoice.review], ['break', true, null], 'acknowledging the choice starts the break');
+assert.deepEqual(continuing.caughtAfter, [], 'caught thoughts are cleared only after acknowledgement');
+assert.equal(continuing.startsAfterChoice, 1, 'double clicks start exactly one break');
+assert.equal(continuing.credits, 1, 'the completed session is credited exactly once through reload and acknowledgement');
+assert.deepEqual([continuing.afterBreak.task, continuing.afterBreak.boxRow, continuing.afterBreak.remaining, continuing.afterBreak.running], ['Draft', 0, 540, false], 'Continue offers the same task and duration after break without auto-starting');
+assert.ok(!continuing.done, 'Continue leaves the task unfinished');
+const finishing = completionFlow(true);
+assert.ok(finishing.done && finishing.savedPriorities === 1, 'Task finished checks off its priority exactly once');
+assert.equal(finishing.afterBreak.task, null, 'a completed task is not reoffered after break');
+assert.ok(!completionFlow(true, true).done, 'finishing a task never checks off a replacement edited into that row');
+const expiredSession = completionFlow(false, false, true);
+assert.deepEqual([expiredSession.credits, expiredSession.startsBeforeChoice], [1, 0], 'a session that expired with the page closed is credited once and waits for acknowledgement');
+
+// Task switching uses the same early-stop accounting as Reset and leaves cancellation harmless.
+const switchFlow = (confirm, same = false, paused = false) => new Function('confirm', 'same', 'paused', `
+  var settings = { focus:1500 }, tickHandle, pendingSwitch = null, HISTORY_KEY = 'history';
+  var timer = { mode:'focus', running:!paused, endAt:123, total:1500, remaining:1080, task:'Draft', boxRow:0 };
+  var store = {}, shown = 0, started = 0;
+  var priorityRows = ['Draft','Review'].map(function(text){return {text:{value:text},box:{value:'15'}};});
+  var switchEl = {returnValue:'',showModal:function(){shown++;}}, document = {getElementById:function(){return {};}};
+  function start(){ timer.running = true; started++; }
+  function pause(){ timer.running = false; }
+  function clearInterval(){} function todayStr(){return '2026-11-28';}
+  function loadHistory(){return store.history || {};}
+  function saveJSON(key, value){store[key] = value;}
+  ${['isProtectedSession','sessionLength','dayEntry','recordEarlyStop','startFresh','boxMinutes','beginPriority','requestPriority','confirmPrioritySwitch'].map(source).join('\n')}
+  requestPriority(same ? 0 : 1);
+  var before = JSON.parse(JSON.stringify(timer));
+  switchEl.returnValue = confirm ? 'switch' : 'cancel';
+  confirmPrioritySwitch();
+  return {before, after:timer, shown, started, history:store.history};
+`)(confirm, same, paused);
+const cancelledSwitch = switchFlow(false);
+assert.equal(cancelledSwitch.shown, 1, 'switching shows a deliberate confirmation');
+assert.equal(cancelledSwitch.after.task, 'Draft', 'cancelling keeps the original task');
+assert.equal(cancelledSwitch.history, undefined, 'cancelling never records an early stop');
+assert.deepEqual(cancelledSwitch.after, cancelledSwitch.before, 'cancelling keeps the original session untouched');
+assert.equal(cancelledSwitch.history, undefined, 'cancelling never records an early stop');
+for(const paused of [false, true]){
+  const switched = switchFlow(true, false, paused);
+  assert.equal(switched.history['2026-11-28'].stopped, 1, 'confirmed running or paused task switches record an early stop');
+  assert.deepEqual([switched.after.task, switched.after.remaining, switched.after.running], ['Review', 900, true], 'confirmed switches start the chosen task with its own time box');
+}
+assert.equal(switchFlow(false, true, true).shown, 0, 'selecting the current paused task resumes it without a replacement');
 
 // Crediting a finished session: today's totals only for today; an earlier day goes to its own history and the streak.
 const credit = (store, calls) => {
@@ -262,10 +354,10 @@ const lastWeek = JSON.stringify({ date: '2026-10-19', sessions: 2, focusedSec: 3
 const yesterday = credit({ stats: lastWeek }, [[1500, 'Draft', '2026-10-20']]);
 assert.deepEqual([yesterday.stats.sessions, yesterday.stats.focusedSec, yesterday.stats.streak, yesterday.stats.lastActiveDate], [2, 3000, 4, '2026-10-20'], "yesterday's session leaves today's totals alone and keeps the streak");
 assert.deepEqual(Object.keys(yesterday.history), ['2026-10-20'], 'logged on the day it ended');
-const thenToday = credit({ stats: lastWeek }, [[1500, 'Draft', '2026-10-20'], [900, 'Gym'], [300, 'Too short']]);
-assert.deepEqual([thenToday.stats.date, thenToday.stats.sessions, thenToday.stats.focusedSec, thenToday.stats.streak], ['2026-10-21', 1, 900, 5], 'then a session today starts the day and adds one to the streak');
-assert.deepEqual(thenToday.counted, [true, true, false], 'a short test session does not count');
-assert.deepEqual(thenToday.history['2026-10-21'].tasks, { Gym: 900 });
+const thenToday = credit({ stats: lastWeek }, [[1500, 'Draft', '2026-10-20'], [900, 'Gym'], [300, 'Short task']]);
+assert.deepEqual([thenToday.stats.date, thenToday.stats.sessions, thenToday.stats.focusedSec, thenToday.stats.streak], ['2026-10-21', 2, 1200, 5], 'today starts its own totals, including short sessions');
+assert.deepEqual(thenToday.counted, [true, true, true], 'every completed positive duration counts');
+assert.deepEqual(thenToday.history['2026-10-21'].tasks, { Gym: 900, 'Short task':300 });
 
 // The chalkboard shows times the way the monitor's clock does.
 assert.deepEqual(['23:15', '00:05', '12:00', '09:30'].map(evening.formatClock), ['11:15 PM', '12:05 AM', '12:00 PM', '9:30 AM']);
@@ -279,6 +371,7 @@ assert.ok(evening.backupDue('2026-10-06', [], '2026-10-20'), 'two weeks since th
 
 // The time focused today, in the monitor's taskbar.
 assert.equal(evening.formatFocused(1500), '25m');
+assert.equal(evening.formatFocused(45), '45s', 'short session time is not displayed as zero minutes');
 assert.equal(evening.formatFocused(4500), '1h 15m');
 assert.equal(evening.formatFocused(3600), '1h 00m');
 assert.equal(evening.formatFocused(0), '0m');
