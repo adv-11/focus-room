@@ -640,12 +640,13 @@
     .reminder-row > .reminder-main{ flex:1 0 100%; order:1; }
   }
 
-  /* A big version of the chalkboard on the wall: slate in a wooden frame. Its own paper, surface and line colours carry the slate into every panel inside. */
+  /* A big version of the chalkboard on the wall: slate in a wooden frame, sliding in from the right where the chalkboard hangs.
+     Its own paper, surface and line colours carry the slate into every panel inside. */
   .drawer{
-    --paper:#1f2723; --surface:#27312c; --line:#3b4740; position:fixed; top:0; left:0; bottom:0; z-index:3;
+    --paper:#1f2723; --surface:#27312c; --line:#3b4740; position:fixed; top:0; right:0; bottom:0; z-index:3;
     width:min(100vw,460px); overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:16px;
-    background:radial-gradient(ellipse at 30% 12%, rgba(255,255,255,0.05), transparent 55%), var(--paper); border-right:10px solid #4a3020;
-    box-shadow:20px 0 50px rgba(0,0,0,0.45), inset 0 0 30px rgba(0,0,0,0.4);
+    background:radial-gradient(ellipse at 30% 12%, rgba(255,255,255,0.05), transparent 55%), var(--paper); border-left:10px solid #4a3020;
+    box-shadow:-20px 0 50px rgba(0,0,0,0.45), inset 0 0 30px rgba(0,0,0,0.4);
   }
   .drawer[hidden]{ display:none; }
   .drawer-header{ display:flex; align-items:center; gap:6px; }
